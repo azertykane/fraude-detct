@@ -1,0 +1,533 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="container-fluid px-4 py-4">
+  <!-- En-tête avec gradient -->
+  <!-- <div class="d-flex justify-content-between align-items-center mb-5">
+    <div>
+      <h1 class="h2 fw-bold text-gradient-primary mb-2">
+        <i class="fas fa-history me-2"></i>Historique des Analyses
+      </h1>
+      <p class="text-muted mb-0">Suivi complet de toutes vos analyses de détection de fraude</p>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-light border" id="exportBtn">
+        <i class="fas fa-file-export me-2"></i>Exporter
+      </button>
+      <a href="{{ url_for('upload') }}" class="btn btn-primary">
+        <i class="fas fa-plus me-2"></i>Nouvelle Analyse
+      </a>
+    </div>
+  </div> -->
+
+  <!-- Cartes de statistiques améliorées -->
+  <div class="row g-4 mb-5">
+    <div class="col-xl-3 col-md-6">
+      <div class="card stat-card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-grow-1">
+              <h4 class="card-title fw-bold text-primary mb-1">{{ analyses|length if analyses else 0 }}</h4>
+              <p class="card-text text-muted mb-0">Analyses Totales</p>
+            </div>
+            <div class="icon-circle bg-primary bg-opacity-10 text-primary">
+              <i class="fas fa-chart-bar fa-lg"></i>
+            </div>
+          </div>
+          <div class="mt-3">
+            <small class="text-success">
+              <i class="fas fa-trend-up me-1"></i>
+              Croissance constante
+            </small>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+      <div class="card stat-card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-grow-1">
+              <h4 class="card-title fw-bold text-success mb-1">
+                {{ clean_analyses if clean_analyses is defined else (analyses|selectattr('nb_suspectes', 'equalto', 0)|list|length if analyses else 0) }}
+              </h4>
+              <p class="card-text text-muted mb-0">Analyses Propres</p>
+            </div>
+            <div class="icon-circle bg-success bg-opacity-10 text-success">
+              <i class="fas fa-check-circle fa-lg"></i>
+            </div>
+          </div>
+          <div class="mt-3">
+            <small class="text-success">
+              <i class="fas fa-shield-alt me-1"></i>
+              Sécurisé
+            </small>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+      <div class="card stat-card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-grow-1">
+              <h4 class="card-title fw-bold text-danger mb-1">
+                {{ suspect_analyses if suspect_analyses is defined else (analyses|selectattr('nb_suspectes', 'gt', 0)|list|length if analyses else 0) }}
+              </h4>
+              <p class="card-text text-muted mb-0">Analyses Suspectes</p>
+            </div>
+            <div class="icon-circle bg-danger bg-opacity-10 text-danger">
+              <i class="fas fa-exclamation-triangle fa-lg"></i>
+            </div>
+          </div>
+          <div class="mt-3">
+            <small class="text-danger">
+              <i class="fas fa-clock me-1"></i>
+              À surveiller
+            </small>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+      <div class="card stat-card border-0 shadow-sm h-100">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="flex-grow-1">
+              <h4 class="card-title fw-bold text-info mb-1">
+                {{ total_transactions if total_transactions is defined else (analyses|sum(attribute='nb_transactions') if analyses else 0) }}
+              </h4>
+              <p class="card-text text-muted mb-0">Transactions Analysées</p>
+            </div>
+            <div class="icon-circle bg-info bg-opacity-10 text-info">
+              <i class="fas fa-exchange-alt fa-lg"></i>
+            </div>
+          </div>
+          <div class="mt-3">
+            <small class="text-info">
+              <i class="fas fa-database me-1"></i>
+              Données traitées
+            </small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Carte de filtres avec design moderne -->
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-transparent border-0 py-3">
+      <h5 class="card-title mb-0">
+        <i class="fas fa-filter me-2 text-primary"></i>
+        Filtres et Recherche
+      </h5>
+    </div>
+    <div class="card-body">
+      <div class="row g-3">
+        <div class="col-lg-4 col-md-6">
+          <label class="form-label fw-semibold">Recherche</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light border-end-0">
+              <i class="fas fa-search text-muted"></i>
+            </span>
+            <input type="text" class="form-control border-start-0" id="searchInput" placeholder="Fichier, utilisateur...">
+          </div>
+        </div>
+        <div class="col-lg-3 col-md-6">
+          <label class="form-label fw-semibold">Période</label>
+          <select class="form-select" id="dateFilter">
+            <option value="all">Toutes les dates</option>
+            <option value="today">Aujourd'hui</option>
+            <option value="week">Cette semaine</option>
+            <option value="month">Ce mois</option>
+            <option value="year">Cette année</option>
+          </select>
+        </div>
+        <div class="col-lg-3 col-md-6">
+          <label class="form-label fw-semibold">Statut</label>
+          <select class="form-select" id="verdictFilter">
+            <option value="all">Tous les statuts</option>
+            <option value="suspect">Suspect</option>
+            <option value="clean">Propre</option>
+          </select>
+        </div>
+        <div class="col-lg-2 col-md-6 d-flex align-items-end">
+          <button class="btn btn-outline-secondary w-100" id="resetFilters">
+            <i class="fas fa-redo me-2"></i>Réinitialiser
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tableau des analyses avec design amélioré -->
+  {% if analyses %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-transparent border-0 py-3 d-flex justify-content-between align-items-center">
+      <h5 class="card-title mb-0">
+        <i class="fas fa-list me-2 text-primary"></i>
+        Liste des Analyses
+      </h5>
+      <span class="badge bg-light text-dark fs-6">
+        <span id="showingCount">{{ analyses|length }}</span> sur {{ analyses|length }} analyses
+      </span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="analysesTable">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-4 py-3 fw-semibold text-uppercase small text-muted border-0">Date</th>
+              <th class="py-3 fw-semibold text-uppercase small text-muted border-0">Utilisateur</th>
+              <th class="py-3 fw-semibold text-uppercase small text-muted border-0">Fichier</th>
+              <th class="py-3 fw-semibold text-uppercase small text-muted border-0">Transactions</th>
+              <th class="py-3 fw-semibold text-uppercase small text-muted border-0">Alertes</th>
+              <th class="py-3 fw-semibold text-uppercase small text-muted border-0">Verdict</th>
+              <th class="pe-4 py-3 fw-semibold text-uppercase small text-muted border-0 text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in analyses %}
+            <tr class="{% if a.nb_suspectes > 0 %}alert-row{% else %}clean-row{% endif %}">
+              <td class="ps-4 py-3 border-0">
+                <div class="d-flex flex-column">
+                  <span class="fw-semibold text-dark">{{ a.date_analyse.strftime("%d/%m/%Y") }}</span>
+                  <small class="text-muted">{{ a.date_analyse.strftime("%H:%M") }}</small>
+                </div>
+              </td>
+              <td class="py-3 border-0">
+                <div class="d-flex align-items-center">
+                  <div class="user-avatar bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3">
+                    {{ a.username[0].upper() if a.username else 'U' }}
+                  </div>
+                  <span class="fw-medium">{{ a.username }}</span>
+                </div>
+              </td>
+              <td class="py-3 border-0">
+                <div class="d-flex align-items-center">
+                  <div class="file-icon bg-light rounded p-2 me-3">
+                    <i class="fas fa-file-csv text-primary"></i>
+                  </div>
+                  <div class="file-info">
+                    <span class="d-block fw-medium text-truncate" style="max-width: 200px;" title="{{ a.filename }}">
+                      {{ a.filename }}
+                    </span>
+                    <small class="text-muted">{{ a.nb_transactions }} transactions</small>
+                  </div>
+                </div>
+              </td>
+              <td class="py-3 border-0">
+                <span class="badge bg-light text-dark fs-6 px-3 py-2">
+                  {{ a.nb_transactions }}
+                </span>
+              </td>
+              <td class="py-3 border-0">
+                {% if a.nb_suspectes > 0 %}
+                <span class="badge bg-danger bg-opacity-10 text-danger fs-6 px-3 py-2">
+                  <i class="fas fa-exclamation-circle me-1"></i>{{ a.nb_suspectes }} alerte(s)
+                </span>
+                {% else %}
+                <span class="badge bg-success bg-opacity-10 text-success fs-6 px-3 py-2">
+                  <i class="fas fa-check-circle me-1"></i>Aucune alerte
+                </span>
+                {% endif %}
+              </td>
+              <td class="py-3 border-0">
+                {% if a.nb_suspectes > 0 %}
+                <span class="badge bg-warning bg-opacity-20 text-dark fs-6 px-3 py-2">
+                  <i class="fas fa-exclamation-triangle me-1"></i>{{ a.verdict_summary }}
+                </span>
+                {% else %}
+                <span class="badge bg-success bg-opacity-20 text-success fs-6 px-3 py-2">
+                  <i class="fas fa-shield-alt me-1"></i>{{ a.verdict_summary }}
+                </span>
+                {% endif %}
+              </td>
+              <td class="pe-4 py-3 border-0 text-end">
+                <div class="btn-group" role="group">
+                  <a href="{{ url_for('download_analysis', analysis_id=a.id) }}" 
+                     class="btn btn-sm btn-light border" 
+                     title="Télécharger le rapport"
+                     data-bs-toggle="tooltip">
+                    <i class="fas fa-download"></i>
+                  </a>
+                  <button class="btn btn-sm btn-light border" 
+                          title="Détails de l'analyse"
+                          data-bs-toggle="tooltip"
+                          onclick="showAnalysisDetails({{ a.id }})">
+                    <i class="fas fa-eye"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <!-- État vide amélioré -->
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5">
+      <div class="empty-state">
+        <div class="empty-state-icon bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-4">
+          <i class="fas fa-history fa-3x text-muted"></i>
+        </div>
+        <h4 class="text-muted mb-3">Aucune analyse enregistrée</h4>
+        <p class="text-muted mb-4">Commencez par analyser votre premier fichier de transactions</p>
+        <a href="{{ url_for('upload') }}" class="btn btn-primary btn-lg">
+          <i class="fas fa-upload me-2"></i>Effectuer une analyse
+        </a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Modal pour les détails d'analyse -->
+<div class="modal fade" id="analysisDetailsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Détails de l'analyse</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="analysisDetailsContent">
+        <!-- Contenu chargé dynamiquement -->
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+:root {
+  --primary-gradient: linear-gradient(135deg, #071529 0%, #0b1b3f 100%); /* bleu foncé */
+  --success-gradient: linear-gradient(135deg, #FFC107 0%, #FFB300 100%); /* jaune */
+  --danger-gradient: linear-gradient(135deg, #FFC107 0%, #FFB300 100%); /* jaune aussi */
+  --info-gradient: linear-gradient(135deg, #071529 0%, #0b1b3f 100%);
+}
+
+
+.text-gradient-primary {
+  background: var(--primary-gradient);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.stat-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.stat-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 8px 25px rgba(0,0,0,0.15) !important;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--primary-gradient);
+}
+
+.stat-card:nth-child(2)::before { background: var(--success-gradient); }
+.stat-card:nth-child(3)::before { background: var(--danger-gradient); }
+.stat-card:nth-child(4)::before { background: var(--info-gradient); }
+
+.icon-circle {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+}
+
+.user-avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.file-icon {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.alert-row {
+  background: linear-gradient(90deg, rgba(255,193,7,0.05) 0%, rgba(255,255,255,1) 3%);
+  border-left: 4px solid #ffc107;
+}
+
+.clean-row {
+  background: linear-gradient(90deg, rgba(40,167,69,0.05) 0%, rgba(255,255,255,1) 3%);
+  border-left: 4px solid #28a745;
+}
+
+.alert-row:hover, .clean-row:hover {
+  background-color: #f8f9fa !important;
+}
+
+.empty-state-icon {
+  width: 120px;
+  height: 120px;
+  margin: 0 auto;
+}
+
+.table > :not(caption) > * > * {
+  padding: 1rem 0.5rem;
+}
+
+.badge {
+  font-weight: 500;
+  border-radius: 8px;
+}
+
+.card {
+  border-radius: 16px;
+}
+
+.form-control, .form-select {
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+}
+
+.btn {
+  border-radius: 10px;
+  font-weight: 500;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Initialisation des tooltips Bootstrap
+  const tooltips = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+  tooltips.forEach(tooltip => new bootstrap.Tooltip(tooltip));
+
+  // Filtrage des données
+  const searchInput = document.getElementById('searchInput');
+  const dateFilter = document.getElementById('dateFilter');
+  const verdictFilter = document.getElementById('verdictFilter');
+  const resetFilters = document.getElementById('resetFilters');
+  
+  function filterTable() {
+    const searchValue = searchInput.value.toLowerCase();
+    const dateValue = dateFilter.value;
+    const verdictValue = verdictFilter.value;
+    
+    const rows = document.querySelectorAll('#analysesTable tbody tr');
+    let visibleCount = 0;
+    
+    rows.forEach(row => {
+      const filename = row.cells[2].textContent.toLowerCase();
+      const username = row.cells[1].textContent.toLowerCase();
+      const verdict = row.cells[5].textContent.toLowerCase();
+      const dateText = row.cells[0].querySelector('.fw-semibold').textContent;
+      
+      let show = true;
+      
+      // Filtre de recherche
+      if (searchValue && !filename.includes(searchValue) && !username.includes(searchValue)) {
+        show = false;
+      }
+      
+      // Filtre de verdict
+      if (verdictValue !== 'all') {
+        const isSuspect = row.classList.contains('alert-row');
+        if (verdictValue === 'suspect' && !isSuspect) {
+          show = false;
+        } else if (verdictValue === 'clean' && isSuspect) {
+          show = false;
+        }
+      }
+      
+      row.style.display = show ? '' : 'none';
+      if (show) visibleCount++;
+    });
+    
+    document.getElementById('showingCount').textContent = visibleCount;
+  }
+  
+  searchInput.addEventListener('input', filterTable);
+  dateFilter.addEventListener('change', filterTable);
+  verdictFilter.addEventListener('change', filterTable);
+  
+  resetFilters.addEventListener('click', function() {
+    searchInput.value = '';
+    dateFilter.value = 'all';
+    verdictFilter.value = 'all';
+    filterTable();
+  });
+  
+  // Export des données
+  document.getElementById('exportBtn').addEventListener('click', function() {
+    // Implémentation future pour l'export
+    const modal = new bootstrap.Modal(document.getElementById('exportModal'));
+    modal.show();
+  });
+  
+  // Initialisation du filtrage
+  filterTable();
+});
+
+function showAnalysisDetails(analysisId) {
+  // Simulation de chargement des détails
+  const content = `
+    <div class="text-center py-4">
+      <i class="fas fa-spinner fa-spin fa-2x text-primary mb-3"></i>
+      <p>Chargement des détails...</p>
+    </div>
+  `;
+  document.getElementById('analysisDetailsContent').innerHTML = content;
+  
+  const modal = new bootstrap.Modal(document.getElementById('analysisDetailsModal'));
+  modal.show();
+  
+  // Simuler un chargement asynchrone
+  setTimeout(() => {
+    const detailsContent = `
+      <div class="row">
+        <div class="col-md-6">
+          <h6>Informations générales</h6>
+          <ul class="list-unstyled">
+            <li><strong>ID:</strong> ${analysisId}</li>
+            <li><strong>Date:</strong> ${new Date().toLocaleDateString()}</li>
+            <li><strong>Statut:</strong> <span class="badge bg-success">Complété</span></li>
+          </ul>
+        </div>
+        <div class="col-md-6">
+          <h6>Métriques</h6>
+          <ul class="list-unstyled">
+            <li><strong>Transactions:</strong> 1,234</li>
+            <li><strong>Alertes:</strong> 12</li>
+            <li><strong>Score de confiance:</strong> 94%</li>
+          </ul>
+        </div>
+      </div>
+      <div class="mt-3">
+        <p class="text-muted">Fonctionnalité en cours de développement...</p>
+      </div>
+    `;
+    document.getElementById('analysisDetailsContent').innerHTML = detailsContent;
+  }, 1000);
+}
+</script>
+
+{% endblock %}

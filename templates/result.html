@@ -1,457 +1,1345 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Résultats - Détection de Fraude</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-  <style>
-    :root {
-      --fraud-color: #dc3545;
-      --normal-color: #28a745;
-      --primary-color: #2c5aa0;
-    }
-    
-    body {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      font-family: 'Poppins', sans-serif;
-      min-height: 100vh;
-    }
-    
-    .content-container {
-      background: rgba(255, 255, 255, 0.95);
-      backdrop-filter: blur(10px);
-      border-radius: 20px;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
-      padding: 30px;
-      margin-top: 30px;
-      margin-bottom: 30px;
-    }
-    
-    .main-title {
-      color: var(--primary-color);
-      font-weight: 700;
-      text-align: center;
-      margin-bottom: 30px;
-    }
-    
-    .stats-card {
-      background: white;
-      border-radius: 15px;
-      padding: 20px;
-      margin-bottom: 20px;
-      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
-      border-left: 5px solid var(--primary-color);
-    }
-    
-    .fraud-stat {
-      border-left-color: var(--fraud-color);
-    }
-    
-    .normal-stat {
-      border-left-color: var(--normal-color);
-    }
-    
-    .table-container {
-      background: white;
-      border-radius: 15px;
-      overflow: hidden;
-      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
-      margin-bottom: 20px;
-    }
-    
-    .table-wrapper {
-      overflow-x: auto;
-      max-height: 600px;
-      overflow-y: auto;
-    }
-    
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-    }
-    
-    th {
-      background: var(--primary-color);
-      color: white;
-      position: sticky;
-      top: 0;
-      z-index: 10;
-      padding: 12px 8px;
-      font-weight: 600;
-    }
-    
-    td {
-      padding: 10px 8px;
-      text-align: center;
-      border-bottom: 1px solid #eee;
-    }
-    
-    tr:hover {
-      background-color: #f8f9fa;
-      transition: background-color 0.2s;
-    }
-    
-    .fraud-cell { 
-      background-color: rgba(220, 53, 69, 0.1); 
-      color: var(--fraud-color); 
-      font-weight: bold;
-      border-radius: 5px;
-      padding: 8px 12px;
-    }
-    
-    .normal-cell { 
-      background-color: rgba(40, 167, 69, 0.1); 
-      color: var(--normal-color); 
-      font-weight: bold;
-      border-radius: 5px;
-      padding: 8px 12px;
-    }
-    
-    .hidden-cell {
-      background-color: #f8f9fa;
-      color: #6c757d;
-      font-style: italic;
-      padding: 8px 12px;
-      border-radius: 5px;
-    }
-    
-    .loading-cell {
-      background-color: #fff3cd;
-      color: #856404;
-      font-style: italic;
-      padding: 8px 12px;
-      border-radius: 5px;
-    }
-    
-    .action-btn {
-      border-radius: 8px;
-      font-weight: 500;
-      padding: 8px 16px;
-      margin: 2px;
-      font-size: 12px;
-      border: none;
-      cursor: pointer;
-      transition: all 0.3s ease;
-    }
-    
-    .btn-predict {
-      background: linear-gradient(45deg, #ff6b6b, #ee5a24);
-      color: white;
-    }
-    
-    .btn-predict:hover:not(:disabled) {
-      background: linear-gradient(45deg, #ee5a24, #ff6b6b);
-      transform: translateY(-2px);
-    }
-    
-    .btn-predict:disabled {
-      background: #6c757d;
-      cursor: not-allowed;
-    }
-    
-    .pagination-container {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 20px;
-    }
-    
-    .page-info {
-      font-weight: 500;
-      color: #666;
-    }
-    
-    .pagination .page-link {
-      border-radius: 8px;
-      margin: 0 2px;
-      font-weight: 500;
-    }
-    
-    .pagination .page-item.active .page-link {
-      background: var(--primary-color);
-      border-color: var(--primary-color);
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="content-container">
-      <h1 class="main-title">
-        <i class="fas fa-chart-bar me-2"></i>Résultats de Détection de Fraude
-      </h1>
-      
-      <!-- Messages Flash -->
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          {% for category, message in messages %}
-            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-              {{ message }}
-              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-          {% endfor %}
-        {% endif %}
-      {% endwith %}
-      
-      <!-- Cartes de statistiques -->
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="results-container">
+  <!-- Carte principale -->
+  <div class="dashboard-card animate-slide-up">
+    <!-- Messages Flash -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+            <i class="fas fa-{{ 'exclamation-triangle' if category == 'error' else 'check-circle' }} me-2"></i>
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Cartes de statistiques -->
+    <div class="stats-grid">
+      <div class="stat-card normal-stat">
+        <div class="stat-icon">
+          <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-content">
+          <h3>{{ normal_count }}</h3>
+          <p>Transactions Normales</p>
+        </div>
+      </div>
+      <div class="stat-card fraud-stat">
+        <div class="stat-icon">
+          <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <div class="stat-content">
+          <h3>{{ fraud_count }}</h3>
+          <p>Fraudes Détectées</p>
+        </div>
+      </div>
+      <div class="stat-card total-stat">
+        <div class="stat-icon">
+          <i class="fas fa-database"></i>
+        </div>
+        <div class="stat-content">
+          <h3>{{ total_rows }}</h3>
+          <p>Total Transactions</p>
+        </div>
+      </div>
+      <div class="stat-card risk-stat">
+        <div class="stat-icon">
+          <i class="fas fa-chart-pie"></i>
+        </div>
+        <div class="stat-content">
+          <h3>{{ "%.1f"|format((fraud_count / total_rows * 100) if total_rows > 0 else 0) }}%</h3>
+          <p>Taux de Risque</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Barre de recherche par CIF -->
+    <div class="search-bar">
       <div class="row">
-        <div class="col-md-4">
-          <div class="stats-card normal-stat">
-            <div class="d-flex align-items-center">
-              <div class="me-3">
-                <i class="fas fa-check-circle fa-2x text-success"></i>
-              </div>
-              <div>
-                <h4 class="mb-0">{{ normal_count }}</h4>
-                <p class="text-muted mb-0">Transactions Normales</p>
-              </div>
-            </div>
+        <div class="col-md-6">
+          <div class="search-box">
+            <i class="fas fa-search search-icon"></i>
+            <input type="text" 
+                   class="form-control search-input" 
+                   id="cifSearch" 
+                   placeholder="Rechercher par CIF...">
           </div>
         </div>
-        <div class="col-md-4">
-          <div class="stats-card fraud-stat">
-            <div class="d-flex align-items-center">
-              <div class="me-3">
-                <i class="fas fa-exclamation-triangle fa-2x text-danger"></i>
-              </div>
-              <div>
-                <h4 class="mb-0">{{ fraud_count }}</h4>
-                <p class="text-muted mb-0">Fraudes Détectées</p>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="stats-card">
-            <div class="d-flex align-items-center">
-              <div class="me-3">
-                <i class="fas fa-database fa-2x text-primary"></i>
-              </div>
-              <div>
-                <h4 class="mb-0">{{ total_rows }}</h4>
-                <p class="text-muted mb-0">Total Transactions</p>
-              </div>
-            </div>
+        <div class="col-md-6">
+          <div class="search-actions">
+            <button class="btn btn-outline-secondary" id="clearSearch">
+              <i class="fas fa-times me-1"></i>Effacer
+            </button>
+            <span class="search-results" id="searchResults"></span>
           </div>
         </div>
       </div>
-      
-      <!-- Contrôles -->
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-          <span class="page-info">
-            Page {{ current_page }} sur {{ total_pages }} 
-            (Lignes {{ ((current_page - 1) * per_page) + 1 }} à {% if current_page * per_page > total_rows %}{{ total_rows }}{% else %}{{ current_page * per_page }}{% endif %} sur {{ total_rows }})
-          </span>
-        </div>
-        <div>
-          <button class="btn btn-success action-btn" id="revealAllBtn">
+    </div>
+
+    <!-- Actions principales -->
+    <div class="action-bar">
+      <div class="action-group">
+        {% if not only_fraud %}
+          <button class="btn btn-warning action-btn" id="revealAllBtn">
             <i class="fas fa-bolt me-1"></i>Révéler tout
           </button>
-          <a href="/" class="btn btn-outline-primary action-btn">
-            <i class="fas fa-home me-1"></i>Accueil
-          </a>
-          <a href="/manual" class="btn btn-primary action-btn">
-            <i class="fas fa-plus me-1"></i>Nouvelle Transaction
-          </a>
-        </div>
-      </div>
-      
-      <!-- Tableau -->
-      <div class="table-container">
-        <div class="table-wrapper" id="tableWrapper">
-          {% for table in tables %}
-            {{ table | safe }}
-          {% endfor %}
-        </div>
-      </div>
-      
-      <!-- Pagination -->
-      <div class="pagination-container">
-        <div>
-          {% if current_page > 1 %}
-            <a href="{{ url_for('results', results_id=results_id, page=current_page-1) }}" class="btn btn-outline-primary action-btn">
-              <i class="fas fa-chevron-left me-1"></i>Précédent
-            </a>
+        {% endif %}
+        <a href="{{ url_for('results', results_id=results_id, only_fraud=not only_fraud) }}"
+           class="btn btn-outline-danger action-btn">
+          {% if only_fraud %}
+            <i class="fas fa-list me-1"></i>Afficher tout
+          {% else %}
+            <i class="fas fa-bug me-1"></i>Voir seulement les fraudes
           {% endif %}
-        </div>
-        
-        <nav>
-          <ul class="pagination mb-0">
-            {% for page_num in range(1, total_pages + 1) %}
-              {% if page_num == current_page %}
-                <li class="page-item active">
-                  <span class="page-link">{{ page_num }}</span>
-                </li>
-              {% else %}
-                <li class="page-item">
-                  <a class="page-link" href="{{ url_for('results', results_id=results_id, page=page_num) }}">{{ page_num }}</a>
-                </li>
-              {% endif %}
-            {% endfor %}
-          </ul>
-        </nav>
-        
-        <div>
-          {% if current_page < total_pages %}
-            <a href="{{ url_for('results', results_id=results_id, page=current_page+1) }}" class="btn btn-outline-primary action-btn">
-              Suivant<i class="fas fa-chevron-right ms-1"></i>
-            </a>
-          {% endif %}
-        </div>
-      </div>
-      
-      <!-- Téléchargement -->
-      <div class="text-center mt-4">
-        <a class="btn btn-success action-btn"
-           href="data:text/csv;charset=utf-8,{{ csv_data | urlencode }}"
-           download="predictions_fraude.csv">
-          <i class="fas fa-download me-2"></i>📥 Télécharger les Résultats CSV
         </a>
+      </div>
+      <div class="action-group">
+       
+        <a href="/index" class="btn btn-primary action-btn">
+          <i class="fas fa-plus me-1"></i>Nouvelle Transaction
+        </a>
+        <!-- Nouveau bouton pour générer le CSV complet -->
+        <button class="btn btn-info action-btn" id="generateFullCSV">
+          <i class="fas fa-file-csv me-1"></i>Générer CSV Complet
+        </button>
+      </div>
+    </div>
+
+    <!-- Informations de pagination -->
+    <div class="pagination-info">
+      <span class="page-info">
+        Page {{ current_page }} sur {{ total_pages }}
+        (Lignes {{ ((current_page - 1) * per_page) + 1 }} à
+        {% if current_page * per_page > total_rows %}{{ total_rows }}{% else %}{{ current_page * per_page }}{% endif %}
+        sur {{ total_rows }})
+      </span>
+    </div>
+
+    <!-- Tableau -->
+    <div class="table-container">
+      <div class="table-wrapper" id="tableWrapper">
+        {% for table in tables %}
+          {{ table | safe }}
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination-container">
+      <div>
+        {% if current_page > 1 %}
+          <a href="{{ url_for('results', results_id=results_id, page=current_page-1, only_fraud=only_fraud) }}"
+             class="btn btn-outline-primary action-btn">
+            <i class="fas fa-chevron-left me-1"></i>Précédent
+          </a>
+        {% endif %}
+      </div>
+      <nav>
+        <ul class="pagination mb-0">
+          {% for page_num in range(1, total_pages + 1) %}
+            {% if page_num == current_page %}
+              <li class="page-item active">
+                <span class="page-link">{{ page_num }}</span>
+              </li>
+            {% else %}
+              <li class="page-item">
+                <a class="page-link"
+                   href="{{ url_for('results', results_id=results_id, page=page_num, only_fraud=only_fraud) }}">{{ page_num }}</a>
+              </li>
+            {% endif %}
+          {% endfor %}
+        </ul>
+      </nav>
+      <div>
+        {% if current_page < total_pages %}
+          <a href="{{ url_for('results', results_id=results_id, page=current_page+1, only_fraud=only_fraud) }}"
+             class="btn btn-outline-primary action-btn">
+            Suivant<i class="fas fa-chevron-right ms-1"></i>
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Export -->
+    <!-- <div class="export-section text-center mt-4">
+      <a class="btn btn-success action-btn btn-export"
+         href="data:text/csv;charset=utf-8,{{ csv_data | urlencode }}"
+         download="predictions_fraude.csv">
+        <i class="fas fa-download me-2"></i>Télécharger les Résultats CSV
+      </a>
+    </div> -->
+  </div>
+</div>
+
+<!-- Modal d'explication mini-card -->
+<div class="modal fade" id="explanationModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content mini-card">
+      <div class="modal-header mini-card-header">
+        <h6 class="modal-title">
+          <i class="fas fa-analytics me-2"></i>Analyse Transaction
+        </h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body mini-card-body">
+        <div id="explanationContent">
+          <!-- Le contenu sera rempli dynamiquement -->
+        </div>
       </div>
     </div>
   </div>
+</div>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script>
-    document.addEventListener("DOMContentLoaded", function() {
-      console.log("🚀 Initialisation de la page résultats...");
-      
+<!-- Modal de génération CSV -->
+<div class="modal fade" id="csvModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="fas fa-file-csv me-2"></i>Génération du CSV Complet
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="csvProgress">
+          <div class="progress mb-3">
+            <div class="progress-bar" id="csvProgressBar" role="progressbar" style="width: 0%">0%</div>
+          </div>
+          <div id="csvStatus" class="text-center">
+            Préparation de l'export...
+          </div>
+        </div>
+        <div id="csvDownload" class="text-center d-none">
+          <i class="fas fa-check-circle text-success fa-3x mb-3"></i>
+          <h5>CSV Généré avec Succès!</h5>
+          <p class="text-muted">Votre fichier contenant toutes les transactions et leurs prédictions est prêt.</p>
+          <a href="#" class="btn btn-success" id="downloadCSVLink">
+            <i class="fas fa-download me-2"></i>Télécharger le CSV Complet
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .results-container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* .dashboard-card {
+    background: white;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+    border: 1px solid #f0f0f0;
+  } */
+
+  .dashboard-card {
+  background: linear-gradient(135deg, #0a1f44, #163d7a);
+  color: white;
+  border-radius: 12px;
+  padding: 2rem;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+}
+
+
+/* Texte en blanc */
+.dashboard-card .card-header h4,
+.dashboard-card .upload-placeholder h5,
+.dashboard-card .upload-placeholder p,
+.dashboard-card .file-types,
+.dashboard-card .columns-list,
+.dashboard-card .file-name,
+.dashboard-card .info-box,
+.dashboard-card label {
+  color: white !important;
+}
+
+/* Info box */
+.dashboard-card .info-box {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-left: 4px solid #e6b441;
+}
+
+/* Fichier sélectionné */
+.dashboard-card .selected-file {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-left: 4px solid #28a745;
+}
+
+/* Bouton "Analyser" jaune */
+.dashboard-card .btn-primary {
+  background-color: #e6b441;
+  border-color: #e6b441;
+  color: black;
+}
+
+.dashboard-card .btn-primary:hover {
+  background-color: #f1c75e;
+  border-color: #f1c75e;
+  color: black;
+}
+
+  /* Mini-card bleu nuit */
+  .mini-card {
+    background: linear-gradient(135deg, #0a1931, #152642);
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(10, 25, 49, 0.3);
+    color: white;
+  }
+
+  .mini-card-header {
+    background: rgba(255, 255, 255, 0.1);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 1rem 1.25rem;
+  }
+
+  .mini-card-header .modal-title {
+    color: white;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .mini-card-body {
+    padding: 1.25rem;
+    font-size: 0.85rem;
+  }
+
+  .btn-close-white {
+    filter: invert(1) grayscale(100%) brightness(200%);
+  }
+
+  /* Contenu de l'explication */
+  .explanation-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+    padding: 0.5rem;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 6px;
+    border-left: 3px solid;
+  }
+
+  .explanation-item.fraud {
+    border-left-color: #ff6b6b;
+  }
+
+  .explanation-item.normal {
+    border-left-color: #51cf66;
+  }
+
+  .explanation-item.neutral {
+    border-left-color: #74c0fc;
+  }
+
+  .explanation-icon {
+    font-size: 0.8rem;
+    margin-top: 0.1rem;
+    flex-shrink: 0;
+  }
+
+  .fraud .explanation-icon {
+    color: #ff6b6b;
+  }
+
+  .normal .explanation-icon {
+    color: #51cf66;
+  }
+
+  .neutral .explanation-icon {
+    color: #74c0fc;
+  }
+
+  .explanation-text {
+    flex: 1;
+    line-height: 1.3;
+  }
+
+  .explanation-status {
+    text-align: center;
+    padding: 0.75rem;
+    margin: 1rem 0;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.9rem;
+  }
+
+  .status-fraud {
+    background: rgba(255, 107, 107, 0.2);
+    color: #ff6b6b;
+    border: 1px solid rgba(255, 107, 107, 0.3);
+  }
+
+  .status-normal {
+    background: rgba(81, 207, 102, 0.2);
+    color: #51cf66;
+    border: 1px solid rgba(81, 207, 102, 0.3);
+  }
+
+  /* Progress bar pour CSV */
+  .progress {
+    height: 25px;
+    border-radius: 12px;
+    background: #f8f9fa;
+  }
+
+  .progress-bar {
+    background: linear-gradient(45deg, #17a2b8, #20c997);
+    border-radius: 12px;
+    font-weight: 600;
+    font-size: 0.8rem;
+    transition: width 0.3s ease;
+  }
+
+  /* Statistiques */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+    
+  }
+
+  .stat-card {
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+    border-left: 4px solid;
+    transition: transform 0.3s ease;
+  }
+
+  .stat-card:hover {
+    transform: translateY(-5px);
+  }
+
+  .normal-stat { border-left-color: #28a745; }
+  .fraud-stat { border-left-color: #dc3545; }
+  .total-stat { border-left-color: var(--secondary-color); }
+  .risk-stat { border-left-color: #ffc107; }
+
+  .stat-icon {
+    font-size: 2.5rem;
+  }
+
+  .normal-stat .stat-icon { color: #28a745; }
+  .fraud-stat .stat-icon { color: #dc3545; }
+  .total-stat .stat-icon { color: var(--secondary-color); }
+  .risk-stat .stat-icon { color: #ffc107; }
+
+  .stat-content h3 {
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+    color: var(--primary-color);
+  }
+
+  .stat-content p {
+    color: #6c757d;
+    margin: 0;
+    font-size: 0.9rem;
+  }
+
+  /* Barre de recherche */
+  .search-bar {
+    background:  rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    border: 1px solid #e9ecef;
+  }
+
+  .search-box {
+    position: relative;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #6c757d;
+    z-index: 2;
+  }
+
+  .search-input {
+    padding-left: 45px;
+    border-radius: 8px;
+    border: 2px solid #e9ecef;
+    transition: all 0.3s ease;
+    height: 50px;
+    font-size: 1rem;
+  }
+
+  .search-input:focus {
+    border-color: var(--secondary-color);
+    box-shadow: 0 0 0 3px rgba(24, 90, 219, 0.1);
+  }
+
+  .search-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    height: 50px;
+  }
+
+  .search-results {
+    color: #6c757d;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  /* Barre d'actions */
+  .action-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .action-group {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .action-btn {
+    border-radius: 8px;
+    font-weight: 500;
+    padding: 10px 20px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+
+  /* Carte - Transactions normales */
+.stat-card.normal-stat {
+  background: #e8f5e9; /* vert pâle */
+  border-left: 4px solid #28a745;
+  color: #155724;
+}
+
+/* Carte - Fraudes détectées */
+.stat-card.fraud-stat {
+  background: #fcebea; /* rouge pâle */
+  border-left: 4px solid #dc3545;
+  color: #721c24;
+}
+
+/* Carte - Total transactions */
+.stat-card.total-stat {
+  background: #e3f2fd; /* bleu pâle */
+  border-left: 4px solid #007bff;
+  color: #0c5460;
+}
+
+/* Carte - Taux de risque */
+.stat-card.risk-stat {
+  background: #fff3cd; /* jaune pâle */
+  border-left: 4px solid #ffc107;
+  color: #856404;
+}
+
+/* Icônes des cartes */
+.stat-icon {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+  color: inherit;
+}
+
+/* Contenu de la carte */
+.stat-content h3 {
+  margin: 0;
+  font-size: 1.8rem;
+  font-weight: bold;
+}
+
+.stat-content p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: inherit;
+}
+
+  /* Tableau */
+  /* .table-container {
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+    margin-bottom: 1.5rem;
+  } */
+   .table-container {
+  margin-top: 2rem;
+  background: white;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  overflow-x: auto;
+}
+
+/* Style général du tableau */
+.table-wrapper table {
+  width: 100%;
+  border-collapse: collapse;
+  border-radius: 12px;
+  overflow: hidden;
+  font-size: 0.95rem;
+  color: #212529;
+}
+
+/* En-tête du tableau */
+.table-wrapper thead {
+  background-color: #185adb;
+  color: white;
+  text-align: left;
+}
+
+.table-wrapper th, .table-wrapper td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #dee2e6;
+}
+
+/* Lignes alternées */
+.table-wrapper tbody tr:nth-child(even) {
+  background-color: #f5f9ff;
+}
+
+.table-wrapper tbody tr:nth-child(odd) {
+  background-color: #ffffff;
+}
+
+/* Hover sur ligne */
+.table-wrapper tbody tr:hover {
+  background-color: #e1ecff;
+  transition: background 0.2s ease-in-out;
+}
+
+/* Bordure bas de tableau */
+.table-wrapper tbody tr:last-child td {
+  border-bottom: none;
+}
+
+
+  /* .table-wrapper {
+    overflow-x: auto;
+    max-height: 600px;
+    overflow-y: auto;
+  } */
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  th {
+    background: var(--primary-color);
+    color: white;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding: 15px 12px;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  td {
+    padding: 12px 10px;
+    text-align: center;
+    border-bottom: 1px solid #eee;
+  }
+
+  tr:hover {
+    background-color: #f8f9fa;
+    transition: background-color 0.2s;
+  }
+
+  .cif-match {
+    background-color: rgba(255, 201, 71, 0.2) !important;
+    border: 2px solid var(--accent-color);
+  }
+
+  .fraud-cell {
+    background-color: rgba(220, 53, 69, 0.1);
+    color: #dc3545;
+    font-weight: bold;
+    border-radius: 6px;
+    padding: 8px 12px;
+    border: 1px solid rgba(220, 53, 69, 0.2);
+  }
+
+  .normal-cell {
+    background-color: rgba(40, 167, 69, 0.1);
+    color: #28a745;
+    font-weight: bold;
+    border-radius: 6px;
+    padding: 8px 12px;
+    border: 1px solid rgba(40, 167, 69, 0.2);
+  }
+
+  .hidden-cell {
+    background-color: #f8f9fa;
+    color: #6c757d;
+    font-style: italic;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #e9ecef;
+  }
+
+  .loading-cell {
+    background-color: #fff3cd;
+    color: #856404;
+    font-style: italic;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #ffeaa7;
+  }
+
+  /* Boutons d'action */
+  .btn-explain {
+    background: linear-gradient(45deg, #6f42c1, #8b5cf6);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.3s ease;
+  }
+
+  .btn-explain:hover {
+    background: linear-gradient(45deg, #8b5cf6, #6f42c1);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(111, 66, 193, 0.3);
+  }
+
+  .btn-explain:disabled {
+    background: #6c757d;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+
+  /* Pagination */
+  .pagination-info {
+    text-align: center;
+    margin-bottom: 1rem;
+    color: #6c757d;
+    font-weight: 500;
+  }
+
+  .pagination-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 1.5rem;
+  }
+
+  .pagination .page-link {
+    border-radius: 8px;
+    margin: 0 2px;
+    font-weight: 500;
+    border: 1px solid #dee2e6;
+  }
+
+  .pagination .page-item.active .page-link {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+  }
+
+  /* Export */
+  .export-section {
+    padding-top: 1.5rem;
+    border-top: 1px solid #e9ecef;
+  }
+
+  .btn-export {
+    background: linear-gradient(45deg, #28a745, #20c997);
+    border: none;
+    color: white;
+  }
+
+  .btn-export:hover {
+    background: linear-gradient(45deg, #20c997, #28a745);
+    color: white;
+  }
+
+  /* Animations */
+  .animate-slide-up {
+    animation: slideUp 0.6s ease-out;
+  }
+
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(40px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .stats-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+    
+    .action-bar {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    
+    .action-group {
+      justify-content: center;
+    }
+    
+    .pagination-container {
+      flex-direction: column;
+      gap: 1rem;
+    }
+    
+    .search-bar .row {
+      flex-direction: column;
+      gap: 1rem;
+    }
+    
+    .search-actions {
+      justify-content: space-between;
+    }
+  }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function() {
+    const onlyFraud = {{ 'true' if only_fraud else 'false' }};
+    const resultsId = "{{ results_id }}";
+    const currentPage = parseInt("{{ current_page }}");
+    const perPage = parseInt("{{ per_page }}");
+    const explanationModal = new bootstrap.Modal(document.getElementById('explanationModal'));
+    const csvModal = new bootstrap.Modal(document.getElementById('csvModal'));
+
+    let tableData = []; // Stocker les données du tableau
+    let allPredictions = {}; // Stocker toutes les prédictions
+
+    // Initialisation du tableau
+    initializeTable();
+
+    // Recherche par CIF
+    document.getElementById('cifSearch').addEventListener('input', function(e) {
+      searchByCIF(e.target.value);
+    });
+
+    // Effacer la recherche
+    document.getElementById('clearSearch').addEventListener('click', function() {
+      document.getElementById('cifSearch').value = '';
+      document.getElementById('searchResults').textContent = '';
+      clearSearch();
+    });
+
+    // Génération du CSV complet
+    document.getElementById('generateFullCSV').addEventListener('click', function() {
+      generateFullCSV();
+    });
+
+    function initializeTable() {
       const table = document.querySelector("table");
       if (!table) {
         console.error("❌ Tableau non trouvé");
         return;
       }
 
-      // Ces variables sont définies par Jinja2 côté serveur
-      const resultsId = "{{ results_id }}";
-      const currentPage = parseInt("{{ current_page }}");
-      const perPage = parseInt("{{ per_page }}");
+      // Stocker les données originales du tableau
+      const headerCells = table.querySelectorAll("thead th");
+      const columnNames = Array.from(headerCells).map(th => th.textContent.trim());
       
-      console.log("📊 Results ID:", resultsId);
-      console.log("📄 Page actuelle:", currentPage);
-      console.log("🔢 Lignes par page:", perPage);
+      const rows = Array.from(table.querySelectorAll("tbody tr"));
+      tableData = rows.map(row => {
+        const cells = row.querySelectorAll("td");
+        return Array.from(cells).map(cell => cell.textContent.trim());
+      });
 
-      // Ajouter les colonnes d'action
+      console.log("Colonnes:", columnNames);
+      console.log("Données:", tableData);
+
+      // Ajouter les entêtes supplémentaires
       const headerRow = table.querySelector("thead tr");
       headerRow.insertAdjacentHTML("afterbegin", "<th>#</th>");
-      headerRow.insertAdjacentHTML("beforeend", "<th>Action</th>");
+      headerRow.insertAdjacentHTML("beforeend", "<th>Actions</th>");
       headerRow.insertAdjacentHTML("beforeend", "<th>Résultat</th>");
-
-      // Préparer les lignes
-      const rows = Array.from(table.querySelectorAll("tbody tr"));
-      console.log(`📋 ${rows.length} lignes à traiter`);
 
       rows.forEach((row, index) => {
         const globalIndex = (currentPage - 1) * perPage + index;
-        
-        // Ajouter numéro de ligne
+
+        // Numéro de ligne
         const numberCell = document.createElement("td");
         numberCell.textContent = globalIndex + 1;
         numberCell.style.fontWeight = "bold";
         row.insertBefore(numberCell, row.firstChild);
 
-        // Ajouter bouton de vérification
+        // Cellule d'actions
         const actionCell = document.createElement("td");
-        const button = document.createElement("button");
-        button.className = "btn btn-predict btn-sm action-btn";
-        button.innerHTML = '<i class="fas fa-search me-1"></i>Vérifier';
-        button.onclick = function() {
-          checkPrediction(row, globalIndex, button);
+        actionCell.style.minWidth = '200px';
+
+        // Bouton de vérification
+        const verifyButton = document.createElement("button");
+        verifyButton.className = "btn btn-warning btn-sm action-btn me-2";
+        verifyButton.innerHTML = '<i class="fas fa-search me-1"></i>Vérifier';
+        verifyButton.onclick = function() {
+          checkPrediction(row, globalIndex, verifyButton, explainButton);
         };
-        actionCell.appendChild(button);
+
+        // Bouton d'explication
+        const explainButton = document.createElement("button");
+        explainButton.className = "btn btn-explain btn-sm";
+        explainButton.innerHTML = '<i class="fas fa-info-circle me-1"></i>Explication';
+        explainButton.disabled = true;
+        explainButton.onclick = function() {
+          showExplanation(row, globalIndex);
+        };
+
+        actionCell.appendChild(verifyButton);
+        actionCell.appendChild(explainButton);
         row.appendChild(actionCell);
 
-        // Ajouter une cellule pour afficher le résultat
+        // Cellule de résultat
         const resultCell = document.createElement("td");
-        resultCell.innerHTML = '<span class="hidden-cell">👁️ Non vérifié</span>';
         resultCell.className = "prediction-result";
+
+        if (onlyFraud) {
+          resultCell.innerHTML = '<span class="fraud-cell">💥 FRAUDE DÉTECTÉE</span>';
+          verifyButton.disabled = true;
+          verifyButton.innerHTML = '<i class="fas fa-check me-1"></i>Vérifié';
+          verifyButton.className = "btn btn-outline-secondary btn-sm action-btn me-2";
+          explainButton.disabled = false;
+          // Stocker la prédiction pour les fraudes
+          allPredictions[globalIndex] = 1;
+        } else {
+          resultCell.innerHTML = '<span class="hidden-cell">👁️ Non vérifié</span>';
+        }
+
         row.appendChild(resultCell);
       });
+    }
 
-      // Fonction pour vérifier une prédiction
-      async function checkPrediction(row, rowIndex, button) {
-        if (row.classList.contains("checked")) {
-          console.log(`⏭️ Ligne ${rowIndex} déjà vérifiée`);
-          return;
+    async function checkPrediction(row, rowIndex, verifyButton, explainButton) {
+      if (onlyFraud) return;
+
+      if (row.classList.contains("checked")) return;
+
+      const resultCell = row.querySelector(".prediction-result");
+      resultCell.innerHTML = '<span class="loading-cell"><i class="fas fa-spinner fa-spin me-1"></i>Analyse...</span>';
+      verifyButton.disabled = true;
+      verifyButton.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Analyse...';
+
+      try {
+        const response = await fetch(`/get_prediction/${resultsId}/${rowIndex}`);
+        if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
+        const data = await response.json();
+
+        if (data.prediction !== undefined) {
+          if (data.prediction === 1) {
+            resultCell.innerHTML = '<span class="fraud-cell">💥 FRAUDE DÉTECTÉE</span>';
+          } else {
+            resultCell.innerHTML = '<span class="normal-cell">✅ Transaction normale</span>';
+          }
+          verifyButton.innerHTML = '<i class="fas fa-check me-1"></i>Vérifié';
+          verifyButton.className = "btn btn-outline-secondary btn-sm action-btn me-2";
+          explainButton.disabled = false;
+          row.classList.add("checked");
+          
+          // Stocker la prédiction
+          allPredictions[rowIndex] = data.prediction;
+        } else {
+          throw new Error("Pas de prédiction dans la réponse");
+        }
+      } catch (err) {
+        console.error("Erreur:", err);
+        resultCell.innerHTML = '<span class="hidden-cell" style="color: red;">❌ Erreur</span>';
+        verifyButton.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i>Erreur';
+        verifyButton.disabled = false;
+      }
+    }
+
+    async function showExplanation(row, rowIndex) {
+      const resultCell = row.querySelector(".prediction-result");
+      const isFraud = resultCell.querySelector('.fraud-cell') !== null;
+      
+      // Récupérer les données de la ligne
+      const cells = row.querySelectorAll('td');
+      const rowData = {
+        accountNo: cells[1]?.textContent || 'N/A',
+        amount: cells[2]?.textContent || 'N/A',
+        transactionTime: cells[3]?.textContent || 'N/A'
+      };
+
+      // Générer l'explication basée sur votre fonction Python
+      const explanation = generateExplanation(isFraud, rowData, rowIndex);
+      
+      // Afficher le modal
+      document.getElementById('explanationContent').innerHTML = explanation;
+      explanationModal.show();
+    }
+
+    function generateExplanation(isFraud, rowData, rowIndex) {
+      // Simuler les données de la transaction (à adapter selon vos colonnes réelles)
+      const transactionData = {
+        TransactionAmount: parseFloat(rowData.amount) || 0,
+        TransactionCountry: "FR", // À adapter selon vos données
+        HomeCountry: "FR", // À adapter selon vos données
+        LargePurchase: Math.random() > 0.5 ? 1 : 0, // Simulation
+        ContactAvaliabilityID: Math.floor(Math.random() * 3) + 1 // Simulation 1-3
+      };
+
+      // Générer les raisons selon votre fonction Python
+      const raisons = expliquer_transaction(transactionData);
+      
+      // Créer le contenu de la mini-card
+      let explanationContent = `
+        <div class="explanation-status ${isFraud ? 'status-fraud' : 'status-normal'}">
+          <i class="fas fa-${isFraud ? 'exclamation-triangle' : 'check-circle'} me-2"></i>
+          ${isFraud ? 'TRANSACTION SUSPECTE' : 'TRANSACTION NORMALE'}
+        </div>
+      `;
+
+      // Ajouter chaque raison avec un style approprié
+      raisons.split('; ').forEach(raison => {
+        let type = 'neutral';
+        let icon = 'fas fa-info-circle';
+        
+        if (raison.includes('élevé') || raison.includes('étranger') || raison.includes('difficile')) {
+          type = 'fraud';
+          icon = 'fas fa-exclamation-circle';
+        } else if (raison.includes('moyenne') || raison.includes('conforme') || raison.includes('actif')) {
+          type = 'normal';
+          icon = 'fas fa-check-circle';
+        }
+        
+        explanationContent += `
+          <div class="explanation-item ${type}">
+            <i class="${icon} explanation-icon"></i>
+            <div class="explanation-text">${raison}</div>
+          </div>
+        `;
+      });
+
+      return explanationContent;
+    }
+
+    // Votre fonction Python convertie en JavaScript
+    function expliquer_transaction(row) {
+      const raisons = [];
+      
+      // 💳 Analyse du montant
+      if (row.TransactionAmount > 1000) {
+        raisons.push("Montant élevé");
+      } else {
+        raisons.push("Montant dans la moyenne");
+      }
+      
+      // 🌍 Analyse du pays
+      if (row.TransactionCountry !== row.HomeCountry) {
+        raisons.push("Transaction effectuée à l'étranger");
+      } else {
+        raisons.push("Pays conforme au profil client");
+      }
+      
+      // 🏷️ Analyse de l'achat
+      if (row.LargePurchase === 1) {
+        raisons.push("Achat important détecté");
+      } else {
+        raisons.push("Achat standard");
+      }
+      
+      // 👥 Disponibilité contact
+      if (row.ContactAvaliabilityID < 2) {
+        raisons.push("Client difficile à contacter");
+      } else {
+        raisons.push("Contact client actif");
+      }
+      
+      return raisons.join("; ");
+    }
+
+    function searchByCIF(cifNumber) {
+      const rows = document.querySelectorAll('tbody tr');
+      let matchCount = 0;
+
+      // Retirer les highlights précédents
+      rows.forEach(row => {
+        row.classList.remove('cif-match');
+        row.style.display = ''; // Réafficher toutes les lignes d'abord
+      });
+
+      if (cifNumber.trim() === '') {
+        document.getElementById('searchResults').textContent = '';
+        return;
+      }
+
+      const searchTerm = cifNumber.trim().toLowerCase();
+      console.log("Recherche du CIF:", searchTerm);
+      
+      rows.forEach((row, index) => {
+        // Utiliser les données stockées pour la recherche
+        const rowData = tableData[index];
+        let found = false;
+
+        if (rowData && rowData.length > 0) {
+          // Rechercher dans toutes les données de la ligne (recherche par CIF)
+          found = rowData.some(cellData => 
+            cellData && cellData.toString().toLowerCase().includes(searchTerm)
+          );
         }
 
-        const resultCell = row.querySelector(".prediction-result");
+        if (found) {
+          row.classList.add('cif-match');
+          matchCount++;
+          row.style.display = '';
+        } else {
+          row.style.display = 'none';
+        }
+      });
+
+      // Mettre à jour les résultats de recherche
+      const resultsElement = document.getElementById('searchResults');
+      if (matchCount > 0) {
+        resultsElement.textContent = `${matchCount} transaction(s) trouvée(s) pour le CIF`;
+        resultsElement.style.color = '#28a745';
+      } else {
+        resultsElement.textContent = 'Aucune transaction trouvée pour ce CIF';
+        resultsElement.style.color = '#dc3545';
+      }
+    }
+
+    function clearSearch() {
+      const rows = document.querySelectorAll('tbody tr');
+      rows.forEach(row => {
+        row.classList.remove('cif-match');
+        row.style.display = '';
+      });
+    }
+
+    async function generateFullCSV() {
+      // Afficher le modal de progression
+      csvModal.show();
+      updateCSVProgress(0, "Début de la génération du CSV...");
+      
+      try {
+        // Récupérer toutes les prédictions si nécessaire
+        const totalRows = {{ total_rows }};
+        let processed = 0;
         
-        // Afficher chargement
-        resultCell.innerHTML = '<span class="loading-cell"><i class="fas fa-spinner fa-spin me-1"></i>Analyse...</span>';
-        button.disabled = true;
-        button.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Analyse...';
-
-        try {
-          console.log(`🌐 Appel API pour la ligne ${rowIndex}`);
-          const response = await fetch(`/get_prediction/${resultsId}/${rowIndex}`);
+        // Si nous n'avons pas toutes les prédictions, les récupérer
+        if (Object.keys(allPredictions).length < totalRows) {
+          updateCSVProgress(10, "Récupération des prédictions...");
           
-          if (!response.ok) {
-            throw new Error(`Erreur HTTP: ${response.status}`);
-          }
-          
-          const data = await response.json();
-          console.log(`📦 Réponse reçue pour ligne ${rowIndex}:`, data);
-
-          if (data.prediction !== undefined) {
-            // Afficher le résultat
-            if (data.prediction === 1) {
-              resultCell.innerHTML = '<span class="fraud-cell">💥 FRAUDE DÉTECTÉE</span>';
-              console.log(`💥 Fraude détectée ligne ${rowIndex}`);
-            } else {
-              resultCell.innerHTML = '<span class="normal-cell">✅ Transaction normale</span>';
-              console.log(`✅ Transaction normale ligne ${rowIndex}`);
+          for (let i = 0; i < totalRows; i++) {
+            if (!allPredictions[i]) {
+              try {
+                const response = await fetch(`/get_prediction/${resultsId}/${i}`);
+                if (response.ok) {
+                  const data = await response.json();
+                  allPredictions[i] = data.prediction;
+                }
+              } catch (err) {
+                console.warn(`Erreur pour la ligne ${i}:`, err);
+                allPredictions[i] = -1; // Valeur par défaut pour erreur
+              }
             }
             
-            button.innerHTML = '<i class="fas fa-check me-1"></i>Vérifié';
-            button.classList.remove('btn-predict');
-            button.classList.add('btn-outline-secondary');
-            row.classList.add("checked");
-          } else {
-            throw new Error(data.error || "Pas de prédiction dans la réponse");
+            processed++;
+            const progress = 10 + Math.floor((processed / totalRows) * 70);
+            updateCSVProgress(progress, `Récupération des prédictions... (${processed}/${totalRows})`);
+            
+            // Petit délai pour éviter de surcharger le serveur
+            await new Promise(r => setTimeout(r, 50));
           }
-        } catch (error) {
-          console.error(`❌ Erreur ligne ${rowIndex}:`, error);
-          resultCell.innerHTML = '<span class="hidden-cell" style="color: red;">❌ Erreur</span>';
-          button.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i>Erreur';
-          button.disabled = false;
-        }
-      }
-
-      // Révéler toutes les lignes
-      async function revealAllRows() {
-        console.log("🎯 Début de la révélation de toutes les lignes");
-        const buttons = Array.from(document.querySelectorAll('.btn-predict:not(:disabled)'));
-        console.log(`🔘 ${buttons.length} boutons à traiter`);
-        
-        for (let i = 0; i < buttons.length; i++) {
-          const button = buttons[i];
-          const row = button.closest('tr');
-          const rowIndex = (currentPage - 1) * perPage + Array.from(row.parentNode.children).indexOf(row);
-          
-          console.log(`🔄 Traitement ligne ${rowIndex} (${i + 1}/${buttons.length})`);
-          await checkPrediction(row, rowIndex, button);
-          
-          // Pause entre chaque requête
-          await new Promise(resolve => setTimeout(resolve, 100));
         }
         
-        console.log("🎉 Toutes les lignes ont été traitées");
+        updateCSVProgress(80, "Génération du fichier CSV...");
+        
+        // Générer le contenu CSV
+        const csvContent = generateCSVContent();
+        
+        updateCSVProgress(100, "CSV généré avec succès!");
+        
+        // Créer le lien de téléchargement
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const downloadLink = document.getElementById('downloadCSVLink');
+        downloadLink.href = url;
+        downloadLink.download = `transactions_predictions_complet_${new Date().toISOString().split('T')[0]}.csv`;
+        
+        // Afficher la section de téléchargement
+        document.getElementById('csvProgress').classList.add('d-none');
+        document.getElementById('csvDownload').classList.remove('d-none');
+        
+      } catch (error) {
+        console.error("Erreur lors de la génération du CSV:", error);
+        updateCSVProgress(0, "Erreur lors de la génération du CSV");
       }
+    }
 
-      // Événement du bouton "Révéler tout"
-      const revealAllBtn = document.getElementById('revealAllBtn');
-      if (revealAllBtn) {
-        revealAllBtn.addEventListener('click', revealAllRows);
-      } else {
-        console.error("❌ Bouton 'Révéler tout' non trouvé");
+    function generateCSVContent() {
+      const headers = [
+        'ID_Transaction',
+        'CIF',
+        'AccountNo', 
+        'TransactionAmount',
+        'TransactionDate',
+        'TransactionTime',
+        'MerchantName',
+        'TransactionCountry',
+        'HomeCountry',
+        'LargePurchase',
+        'ContactAvaliabilityID',
+        'Prediction',
+        'Statut',
+        'Note_Fraude',
+        'Explication'
+      ];
+      
+      let csvContent = headers.join(',') + '\n';
+      
+      // Générer les lignes CSV
+      for (let i = 0; i < {{ total_rows }}; i++) {
+        const prediction = allPredictions[i] !== undefined ? allPredictions[i] : -1;
+        const statut = prediction === 1 ? 'FRAUDE' : prediction === 0 ? 'NORMAL' : 'NON_VERIFIE';
+        const noteFraude = prediction === 1 ? 'FRAUDULEUX' : prediction === 0 ? 'NON_FRAUDULEUX' : 'NON_VERIFIE';
+        
+        // Générer une explication basée sur les données
+        const explication = genererExplicationCSV(i, prediction);
+        
+        const rowData = [
+          i + 1, // ID_Transaction
+          `"${tableData[i]?.[0] || 'N/A'}"`, // CIF (première colonne)
+          `"${tableData[i]?.[1] || 'N/A'}"`, // AccountNo
+          tableData[i]?.[2] || '0', // TransactionAmount
+          `"${tableData[i]?.[3] || 'N/A'}"`, // TransactionDate
+          `"${tableData[i]?.[4] || 'N/A'}"`, // TransactionTime
+          `"${tableData[i]?.[5] || 'N/A'}"`, // MerchantName
+          `"${tableData[i]?.[6] || 'N/A'}"`, // TransactionCountry
+          `"${tableData[i]?.[7] || 'N/A'}"`, // HomeCountry
+          tableData[i]?.[8] || '0', // LargePurchase
+          tableData[i]?.[9] || '0', // ContactAvaliabilityID
+          prediction,
+          statut,
+          noteFraude,
+          `"${explication}"`
+        ];
+        
+        csvContent += rowData.join(',') + '\n';
       }
+      
+      return csvContent;
+    }
 
-      console.log("✅ Page résultats initialisée avec succès");
-    });
-  </script>
-</body>
-</html>
+    function genererExplicationCSV(index, prediction) {
+      // Simulation des données pour l'explication
+      const rowData = tableData[index] || [];
+      const transactionData = {
+        TransactionAmount: parseFloat(rowData[2]) || 0,
+        TransactionCountry: rowData[6] || 'FR',
+        HomeCountry: rowData[7] || 'FR',
+        LargePurchase: parseInt(rowData[8]) || 0,
+        ContactAvaliabilityID: parseInt(rowData[9]) || 1
+      };
+      
+      return expliquer_transaction(transactionData);
+    }
+
+    function updateCSVProgress(percentage, status) {
+      const progressBar = document.getElementById('csvProgressBar');
+      const statusElement = document.getElementById('csvStatus');
+      
+      progressBar.style.width = percentage + '%';
+      progressBar.textContent = percentage + '%';
+      statusElement.textContent = status;
+    }
+
+    async function revealAllRows() {
+      console.log("Début de la révélation de toutes les lignes...");
+      
+      const rows = document.querySelectorAll('tbody tr');
+      const totalRows = rows.length;
+      let processed = 0;
+
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        
+        // Vérifier si la ligne est déjà vérifiée
+        if (row.classList.contains("checked")) {
+          processed++;
+          continue;
+        }
+
+        // Trouver les boutons de cette ligne
+        const verifyButton = row.querySelector('.btn-warning');
+        const explainButton = row.querySelector('.btn-explain');
+        
+        if (verifyButton && !verifyButton.disabled) {
+          const rowIndex = (currentPage - 1) * perPage + i;
+          console.log(`Vérification de la ligne ${i + 1}, index global: ${rowIndex}`);
+          
+          await checkPrediction(row, rowIndex, verifyButton, explainButton);
+          processed++;
+          
+          // Mettre à jour la progression
+          updateRevealProgress(processed, totalRows);
+          
+          // Petit délai pour éviter de surcharger le serveur
+          await new Promise(r => setTimeout(r, 200));
+        } else {
+          processed++;
+        }
+      }
+      
+      console.log("Révélation terminée");
+      document.getElementById('revealAllBtn').innerHTML = '<i class="fas fa-bolt me-1"></i>Révélation terminée';
+      document.getElementById('revealAllBtn').className = "btn btn-success action-btn";
+      
+      // Réinitialiser après 2 secondes
+      setTimeout(() => {
+        document.getElementById('revealAllBtn').innerHTML = '<i class="fas fa-bolt me-1"></i>Révéler tout';
+        document.getElementById('revealAllBtn').className = "btn btn-warning action-btn";
+      }, 2000);
+    }
+
+    function updateRevealProgress(processed, total) {
+      const percentage = Math.round((processed / total) * 100);
+      document.getElementById('revealAllBtn').innerHTML = `<i class="fas fa-spinner fa-spin me-1"></i>Révélation... ${percentage}%`;
+    }
+
+    // Révéler tout
+    const revealAllBtn = document.getElementById('revealAllBtn');
+    if (revealAllBtn) {
+      revealAllBtn.addEventListener('click', revealAllRows);
+    }
+  });
+</script>
+
+{% endblock %}

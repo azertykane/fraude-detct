@@ -1,0 +1,848 @@
+{% extends "layout.html" %}
+{% block content %}
+
+<div class="dashboard-container">
+  <!-- En-tête du tableau de bord -->
+  <div class="dashboard-header">
+    <h1><i class="fas fa-home me-3"></i>Tableau de Bord</h1>
+    <p class="subtitle">Vue d'ensemble des activités de détection de fraude</p>
+  </div>
+
+  <!-- Cartes de statistiques principales -->
+  <div class="stats-grid-main">
+    <div class="stat-card-main total-transactions">
+      <div class="stat-main-icon">
+        <i class="fas fa-chart-line"></i>
+      </div>
+      <div class="stat-main-content">
+        <h3>{{ dashboard_data.total_transactions_today|default(0) }}</h3>
+        <p>Transactions Aujourd'hui</p>
+        <div class="stat-trend">
+          {% set trend_transactions = dashboard_data.trends.transactions|default(0) %}
+          <i class="fas fa-arrow-{{ 'up' if trend_transactions > 0 else 'down' }} trend-{{ 'up' if trend_transactions > 0 else 'down' }}"></i>
+          <span class="trend-text">{{ "+" if trend_transactions > 0 }}{{ "%.1f"|format(trend_transactions) }}% vs hier</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-card-main fraud-detected">
+      <div class="stat-main-icon">
+        <i class="fas fa-shield-alt"></i>
+      </div>
+      <div class="stat-main-content">
+        <h3>{{ dashboard_data.frauds_today|default(0) }}</h3>
+        <p>Fraudes Détectées</p>
+        <div class="stat-trend">
+          {% set trend_frauds = dashboard_data.trends.frauds|default(0) %}
+          <i class="fas fa-arrow-{{ 'up' if trend_frauds > 0 else 'down' }} trend-{{ 'up' if trend_frauds > 0 else 'down' }}"></i>
+          <span class="trend-text">{{ "+" if trend_frauds > 0 }}{{ "%.1f"|format(trend_frauds) }}% vs hier</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-card-main fraud-rate">
+      <div class="stat-main-icon">
+        <i class="fas fa-percentage"></i>
+      </div>
+      <div class="stat-main-content">
+        <h3>{{ "%.2f"|format(dashboard_data.fraud_rate_today|default(0)) }}%</h3>
+        <p>Taux de Fraude</p>
+        <div class="stat-trend">
+          {% set trend_rate = dashboard_data.trends.fraud_rate|default(0) %}
+          {% if trend_rate|abs > 0.5 %}
+            <i class="fas fa-arrow-{{ 'up' if trend_rate > 0 else 'down' }} trend-{{ 'up' if trend_rate > 0 else 'down' }}"></i>
+            <span class="trend-text">{{ "+" if trend_rate > 0 }}{{ "%.1f"|format(trend_rate) }}% vs hier</span>
+          {% else %}
+            <i class="fas fa-minus trend-neutral"></i>
+            <span class="trend-text">Stable</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+ 
+  </div>
+
+  <!-- Graphiques et visualisations -->
+  <div class="charts-grid">
+    <!-- Graphique du taux de fraude par jour -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <h4><i class="fas fa-chart-bar me-2"></i>Taux de Fraude par Jour</h4>
+        <div class="chart-actions">
+          <button class="btn-chart-action active" data-period="7j">7J</button>
+          <button class="btn-chart-action" data-period="30j">30J</button>
+          <button class="btn-chart-action" data-period="90j">90J</button>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="fraudRateChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Graphique des fraudes par utilisateur -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <h4><i class="fas fa-users me-2"></i>Fraudes par Utilisateur</h4>
+        <div class="chart-actions">
+          <button class="btn-chart-action active" data-type="top5">Top 5</button>
+          <button class="btn-chart-action" data-type="all">Tous</button>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="userFraudChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Répartition par type de transaction -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <h4><i class="fas fa-pie-chart me-2"></i>Répartition des Transactions</h4>
+      </div>
+      <div class="chart-container">
+        <canvas id="transactionTypeChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Alertes récentes -->
+    <div class="chart-card">
+      <div class="chart-header">
+        <h4><i class="fas fa-bell me-2"></i>Alertes Récentes</h4>
+        <span class="badge alert-count">{{ dashboard_data.recent_alerts|length|default(0) }}</span>
+      </div>
+      <div class="alerts-container">
+        {% if dashboard_data.recent_alerts %}
+          {% for alert in dashboard_data.recent_alerts %}
+          <div class="alert-item {% if alert.priority == 'high' %}alert-high{% elif alert.priority == 'medium' %}alert-medium{% else %}alert-low{% endif %}">
+            <div class="alert-icon">
+              <i class="fas fa-{% if alert.priority == 'high' %}exclamation-triangle{% elif alert.priority == 'medium' %}exclamation-circle{% else %}info-circle{% endif %}"></i>
+            </div>
+            <div class="alert-content">
+              <div class="alert-title">{{ alert.title }}</div>
+              <div class="alert-time">{{ alert.time }}</div>
+            </div>
+            <div class="alert-amount">{{ alert.amount }}€</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="no-alerts">
+            <i class="fas fa-check-circle"></i>
+            <p>Aucune alerte récente</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Actions rapides -->
+  <div class="quick-actions">
+    <h3><i class="fas fa-bolt me-2"></i>Actions Rapides</h3>
+    <div class="actions-grid">
+      <a href="{{ url_for('index') }}" class="action-card">
+        <div class="action-icon">
+          <i class="fas fa-upload"></i>
+        </div>
+        <div class="action-content">
+          <h4>Nouvelle Analyse</h4>
+          <p>Analyser un fichier de transactions</p>
+        </div>
+      </a>
+
+      <a href="{{ url_for('historique') }}" class="action-card">
+        <div class="action-icon">
+          <i class="fas fa-history"></i>
+        </div>
+        <div class="action-content">
+          <h4>Historique</h4>
+          <p>Voir les analyses précédentes</p>
+        </div>
+      </a>
+
+      <a href="{{ url_for('results', results_id='latest') }}" class="action-card">
+        <div class="action-icon">
+          <i class="fas fa-chart-bar"></i>
+        </div>
+        <div class="action-content">
+          <h4>Derniers Résultats</h4>
+          <p>Consulter la dernière analyse</p>
+        </div>
+      </a>
+
+      <a href="#" class="action-card">
+        <div class="action-icon">
+          <i class="fas fa-cog"></i>
+        </div>
+        <div class="action-content">
+          <h4>Paramètres</h4>
+          <p>Configurer le système</p>
+        </div>
+      </a>
+    </div>
+  </div>
+
+  <!-- Statistiques détaillées -->
+  <div class="detailed-stats">
+    <div class="stats-row">
+      <div class="stat-detail">
+        <div class="stat-detail-icon">
+          <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-detail-content">
+          <span class="stat-detail-value">{{ dashboard_data.normal_transactions_today|default(0) }}</span>
+          <span class="stat-detail-label">Transactions Normales</span>
+        </div>
+      </div>
+
+      <div class="stat-detail">
+        <div class="stat-detail-icon">
+          <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <div class="stat-detail-content">
+          <span class="stat-detail-value">{{ dashboard_data.suspicious_transactions_today|default(0) }}</span>
+          <span class="stat-detail-label">Transactions Suspectes</span>
+        </div>
+      </div>
+
+      <div class="stat-detail">
+        <div class="stat-detail-icon">
+          <i class="fas fa-clock"></i>
+        </div>
+        <div class="stat-detail-content">
+          <span class="stat-detail-value">{{ dashboard_data.pending_reviews|default(0) }}</span>
+          <span class="stat-detail-label">Révisions en Attente</span>
+        </div>
+      </div>
+
+      <div class="stat-detail">
+        <div class="stat-detail-icon">
+          <i class="fas fa-user-shield"></i>
+        </div>
+        <div class="stat-detail-content">
+          <span class="stat-detail-value">{{ dashboard_data.protected_users|default(0) }}</span>
+          <span class="stat-detail-label">Utilisateurs Protégés</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts pour les graphiques -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Données dynamiques pour les graphiques
+  const fraudRateData = {
+    labels: {{ dashboard_data.charts.fraud_rate.labels|tojson|default([]) }},
+    datasets: [{
+      label: 'Taux de Fraude (%)',
+      data: {{ dashboard_data.charts.fraud_rate.data|tojson|default([]) }},
+      borderColor: '#dc3545',
+      backgroundColor: 'rgba(220, 53, 69, 0.1)',
+      borderWidth: 2,
+      fill: true,
+      tension: 0.4
+    }]
+  };
+
+  const userFraudData = {
+    labels: {{ dashboard_data.charts.user_fraud.labels|tojson|default([]) }},
+    datasets: [{
+      label: 'Nombre de Fraudes',
+      data: {{ dashboard_data.charts.user_fraud.data|tojson|default([]) }},
+      backgroundColor: [
+        '#ff6b6b', '#4ecdc4', '#45b7d1', '#96ceb4', '#feca57',
+        '#ff9ff3', '#54a0ff', '#5f27cd', '#00d2d3', '#ff9f43'
+      ],
+      borderWidth: 1
+    }]
+  };
+
+  const transactionTypeData = {
+    labels: {{ dashboard_data.charts.transaction_types.labels|tojson|default([]) }},
+    datasets: [{
+      data: {{ dashboard_data.charts.transaction_types.data|tojson|default([]) }},
+      backgroundColor: [
+        '#4e73df', '#1cc88a', '#36b9cc', '#f6c23e', '#e74a3b',
+        '#858796', '#5a5c69', '#6f42c1', '#e83e8c', '#fd7e14'
+      ],
+      borderWidth: 2
+    }]
+  };
+
+  // Graphique du taux de fraude
+  const fraudRateCtx = document.getElementById('fraudRateChart')?.getContext('2d');
+  if (fraudRateCtx) {
+    const fraudRateChart = new Chart(fraudRateCtx, {
+      type: 'line',
+      data: fraudRateData,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: false
+          },
+          tooltip: {
+            mode: 'index',
+            intersect: false,
+            callbacks: {
+              label: function(context) {
+                return `Taux: ${context.parsed.y}%`;
+              }
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            title: {
+              display: true,
+              text: 'Taux de Fraude (%)'
+            },
+            ticks: {
+              callback: function(value) {
+                return value + '%';
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // Graphique des fraudes par utilisateur
+  const userFraudCtx = document.getElementById('userFraudChart')?.getContext('2d');
+  if (userFraudCtx) {
+    const userFraudChart = new Chart(userFraudCtx, {
+      type: 'bar',
+      data: userFraudData,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: false
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            title: {
+              display: true,
+              text: 'Nombre de Fraudes'
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // Graphique des types de transaction
+  const transactionTypeCtx = document.getElementById('transactionTypeChart')?.getContext('2d');
+  if (transactionTypeCtx) {
+    const transactionTypeChart = new Chart(transactionTypeCtx, {
+      type: 'doughnut',
+      data: transactionTypeData,
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              padding: 15
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // Gestion des boutons de période
+  document.querySelectorAll('.btn-chart-action').forEach(btn => {
+    btn.addEventListener('click', function() {
+      // Retirer la classe active de tous les boutons du même groupe
+      this.parentElement.querySelectorAll('.btn-chart-action').forEach(b => {
+        b.classList.remove('active');
+      });
+      
+      // Ajouter la classe active au bouton cliqué
+      this.classList.add('active');
+      
+      const period = this.dataset.period;
+      const type = this.dataset.type;
+      
+      // Mettre à jour les données du graphique
+      updateChartData(period, type);
+    });
+  });
+
+  // Fonction pour mettre à jour les données des graphiques
+  async function updateChartData(period, type) {
+    try {
+      const response = await fetch(`/api/dashboard/charts?period=${period || ''}&type=${type || ''}`);
+      const data = await response.json();
+      
+      if (data.fraud_rate && fraudRateChart) {
+        fraudRateChart.data.labels = data.fraud_rate.labels;
+        fraudRateChart.data.datasets[0].data = data.fraud_rate.data;
+        fraudRateChart.update();
+      }
+      
+      if (data.user_fraud && userFraudChart) {
+        userFraudChart.data.labels = data.user_fraud.labels;
+        userFraudChart.data.datasets[0].data = data.user_fraud.data;
+        userFraudChart.update();
+      }
+      
+    } catch (error) {
+      console.error('Erreur lors du chargement des données:', error);
+    }
+  }
+
+  // Animation des cartes de statistiques
+  const statCards = document.querySelectorAll('.stat-card-main');
+  statCards.forEach((card, index) => {
+    card.style.opacity = '0';
+    card.style.transform = 'translateY(30px)';
+    
+    setTimeout(() => {
+      card.style.transition = 'all 0.6s ease';
+      card.style.opacity = '1';
+      card.style.transform = 'translateY(0)';
+    }, index * 200);
+  });
+
+  // Actualisation automatique des données
+  setInterval(async () => {
+    try {
+      const response = await fetch('/api/dashboard/stats');
+      const data = await response.json();
+      
+      // Mettre à jour les cartes de statistiques
+      const totalTransactionsEl = document.querySelector('.total-transactions h3');
+      const fraudDetectedEl = document.querySelector('.fraud-detected h3');
+      const fraudRateEl = document.querySelector('.fraud-rate h3');
+      const avgAmountEl = document.querySelector('.avg-amount h3');
+      
+      if (totalTransactionsEl) totalTransactionsEl.textContent = data.total_transactions_today;
+      if (fraudDetectedEl) fraudDetectedEl.textContent = data.frauds_today;
+      if (fraudRateEl) fraudRateEl.textContent = data.fraud_rate_today.toFixed(2) + '%';
+      if (avgAmountEl) avgAmountEl.textContent = Math.round(data.avg_transaction_amount) + '€';
+      
+    } catch (error) {
+      console.error('Erreur lors de l\'actualisation des données:', error);
+    }
+  }, 30000); // Actualiser toutes les 30 secondes
+});
+</script>
+
+<style>
+.dashboard-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.dashboard-header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.dashboard-header h1 {
+  color: #2c3e50;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.subtitle {
+  color: #6c757d;
+  font-size: 1.1rem;
+}
+
+.stats-grid-main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.stat-card-main {
+  background: white;
+  border-radius: 16px;
+  padding: 2rem;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+  border-left: 6px solid;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card-main::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+}
+
+.stat-card-main:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.15);
+}
+
+.total-transactions {
+  --gradient-start: #4e73df;
+  --gradient-end: #224abe;
+  border-left-color: #4e73df;
+}
+
+.fraud-detected {
+  --gradient-start: #e74a3b;
+  --gradient-end: #be2617;
+  border-left-color: #e74a3b;
+}
+
+.fraud-rate {
+  --gradient-start: #f6c23e;
+  --gradient-end: #dda20a;
+  border-left-color: #f6c23e;
+}
+
+.avg-amount {
+  --gradient-start: #1cc88a;
+  --gradient-end: #13855c;
+  border-left-color: #1cc88a;
+}
+
+.stat-main-icon {
+  font-size: 3rem;
+  opacity: 0.9;
+}
+
+.total-transactions .stat-main-icon { color: #4e73df; }
+.fraud-detected .stat-main-icon { color: #e74a3b; }
+.fraud-rate .stat-main-icon { color: #f6c23e; }
+.avg-amount .stat-main-icon { color: #1cc88a; }
+
+.stat-main-content h3 {
+  font-size: 2.5rem;
+  font-weight: 800;
+  margin-bottom: 0.5rem;
+  color: #2c3e50;
+}
+
+.stat-main-content p {
+  color: #6c757d;
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.stat-trend {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.trend-up { color: #1cc88a; }
+.trend-down { color: #e74a3b; }
+.trend-neutral { color: #6c757d; }
+
+.trend-text {
+  color: #6c757d;
+  font-weight: 500;
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.chart-card {
+  background: white;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+  border: 1px solid #e9ecef;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.chart-header h4 {
+  color: #2c3e50;
+  font-weight: 600;
+  margin: 0;
+}
+
+.chart-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.btn-chart-action {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid #dee2e6;
+  background: white;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-chart-action.active,
+.btn-chart-action:hover {
+  background: #4e73df;
+  color: white;
+  border-color: #4e73df;
+}
+
+.chart-container {
+  height: 250px;
+  position: relative;
+}
+
+.alert-count {
+  background: #e74a3b;
+  color: white;
+  padding: 0.25rem 0.5rem;
+  border-radius: 12px;
+  font-size: 0.8rem;
+}
+
+.alerts-container {
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.alert-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 8px;
+  margin-bottom: 0.5rem;
+  transition: all 0.2s ease;
+}
+
+.alert-item:hover {
+  transform: translateX(5px);
+}
+
+.alert-high {
+  background: rgba(231, 74, 59, 0.1);
+  border-left: 4px solid #e74a3b;
+}
+
+.alert-medium {
+  background: rgba(246, 194, 62, 0.1);
+  border-left: 4px solid #f6c23e;
+}
+
+.alert-low {
+  background: rgba(28, 200, 138, 0.1);
+  border-left: 4px solid #1cc88a;
+}
+
+.alert-icon {
+  font-size: 1.25rem;
+}
+
+.alert-high .alert-icon { color: #e74a3b; }
+.alert-medium .alert-icon { color: #f6c23e; }
+.alert-low .alert-icon { color: #1cc88a; }
+
+.alert-content {
+  flex: 1;
+}
+
+.alert-title {
+  font-weight: 600;
+  color: #2c3e50;
+  margin-bottom: 0.25rem;
+}
+
+.alert-time {
+  font-size: 0.8rem;
+  color: #6c757d;
+}
+
+.alert-amount {
+  font-weight: 700;
+  color: #2c3e50;
+}
+
+.no-alerts {
+  text-align: center;
+  padding: 2rem;
+  color: #6c757d;
+}
+
+.no-alerts i {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+  color: #1cc88a;
+}
+
+.quick-actions {
+  margin-bottom: 2rem;
+}
+
+.quick-actions h3 {
+  color: #2c3e50;
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+
+.actions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 1rem;
+}
+
+.action-card {
+  background: white;
+  border-radius: 12px;
+  padding: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+  text-decoration: none;
+  color: inherit;
+  transition: all 0.3s ease;
+  border: 1px solid transparent;
+}
+
+.action-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+  border-color: #4e73df;
+  color: inherit;
+}
+
+.action-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #4e73df, #224abe);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  color: white;
+}
+
+.action-content h4 {
+  color: #2c3e50;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+.action-content p {
+  color: #6c757d;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.detailed-stats {
+  background: white;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.stat-detail {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 8px;
+  background: #f8f9fa;
+}
+
+.stat-detail-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 10px;
+  background: #4e73df;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  color: white;
+}
+
+.stat-detail-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-detail-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #2c3e50;
+}
+
+.stat-detail-label {
+  font-size: 0.85rem;
+  color: #6c757d;
+}
+
+@media (max-width: 768px) {
+  .dashboard-container {
+    padding: 10px;
+  }
+  
+  .stats-grid-main {
+    grid-template-columns: 1fr;
+  }
+  
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .chart-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  
+  .actions-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .stats-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  
+  .stat-card-main {
+    padding: 1.5rem;
+  }
+  
+  .stat-main-content h3 {
+    font-size: 2rem;
+  }
+}
+</style>
+
+{% endblock %}

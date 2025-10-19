@@ -1,313 +1,467 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Saisie Manuelle - Détection de Fraude</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-  <style>
-    :root {
-      --primary-color: #2c5aa0;
-      --success-color: #28a745;
-      --danger-color: #dc3545;
-    }
-    
-    body {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      font-family: 'Poppins', sans-serif;
-      min-height: 100vh;
-    }
-    
-    .form-card {
-      background: rgba(255, 255, 255, 0.95);
-      backdrop-filter: blur(10px);
-      border-radius: 20px;
-      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
-      padding: 30px;
-      margin-top: 30px;
-      margin-bottom: 30px;
-    }
-    
-    .main-title {
-      color: var(--primary-color);
-      font-weight: 700;
-      text-align: center;
-      margin-bottom: 30px;
-    }
-    
-    .form-label {
-      font-weight: 600;
-      color: #333;
-      margin-bottom: 8px;
-    }
-    
-    .form-control, .form-select {
-      border-radius: 10px;
-      border: 2px solid #e9ecef;
-      padding: 10px 15px;
-      transition: all 0.3s ease;
-    }
-    
-    .form-control:focus, .form-select:focus {
-      border-color: var(--primary-color);
-      box-shadow: 0 0 0 0.2rem rgba(44, 90, 160, 0.25);
-    }
-    
-    .is-invalid {
-      border-color: var(--danger-color);
-    }
-    
-    .invalid-feedback {
-      font-weight: 500;
-    }
-    
-    .btn-custom {
-      border-radius: 10px;
-      padding: 12px 30px;
-      font-weight: 600;
-      transition: all 0.3s ease;
-    }
-    
-    .result-card {
-      border-radius: 15px;
-      padding: 20px;
-      margin-top: 20px;
-      text-align: center;
-      animation: fadeIn 0.5s ease;
-    }
-    
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(-10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    
-    .fraud-result {
-      background: rgba(220, 53, 69, 0.1);
-      border-left: 5px solid var(--danger-color);
-    }
-    
-    .normal-result {
-      background: rgba(40, 167, 69, 0.1);
-      border-left: 5px solid var(--success-color);
-    }
-    
-    .info-tooltip {
-      cursor: help;
-      color: var(--primary-color);
-      margin-left: 5px;
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="row justify-content-center">
-      <div class="col-lg-10">
-        <div class="form-card">
-          <h2 class="main-title">
-            <i class="fas fa-keyboard me-2"></i>🧾 Saisie Manuelle de Transaction
-          </h2>
-          
-          <!-- Résultat de prédiction -->
-          {% if result %}
-          <div class="result-card {% if result.prediction == 1 %}fraud-result{% else %}normal-result{% endif %}">
-            <h3 class="{% if result.prediction == 1 %}text-danger{% else %}text-success{% endif %}">
-              <i class="fas {% if result.prediction == 1 %}fa-exclamation-triangle{% else %}fa-check-circle{% endif %} me-2"></i>
-              {{ result.text }}
-            </h3>
-            {% if result.proba %}
-            <p class="mb-0">
-              Confiance: <strong>{{ "%.1f"|format(result.proba[1] * 100 if result.prediction == 1 else result.proba[0] * 100) }}%</strong>
-            </p>
+{% extends "layout.html" %}
+{% block content %}
+<div class="manual-entry-container">
+  
+
+  <!-- Carte de formulaire -->
+  <div class="dashboard-card animate-slide-up">
+    <div class="card-header">
+      <h4><i class="fas fa-edit me-2" display="text-center"></i>Informations de la transaction</h4>
+    </div>
+
+    <form action="/predict_manual" method="POST" class="manual-form" id="manualForm">
+      <div class="row">
+        {% for col in expected_columns if col != "PotentialFraud" %}
+          <div class="col-md-6 mb-4 form-field animate-slide-up" style="animation-delay: {{ loop.index * 0.1 }}s;">
+            <label class="form-label fw-semibold">
+              <i class="fas fa-{{ field_types[col].icon }} me-2 text-primary"></i>
+              {{ field_types[col].label }}
+            </label>
+            <input type="text" 
+                   name="{{ col }}" 
+                   class="form-control form-input" 
+                   value="{{ form_data[col] if form_data else '' }}"
+                   placeholder="{{ field_types[col].placeholder }}"
+                   data-type="{{ field_types[col].type }}">
+            {% if field_types[col].help %}
+              <div class="form-help text-muted small mt-1">
+                <i class="fas fa-info-circle me-1"></i>
+                {{ field_types[col].help }}
+              </div>
+            {% endif %}
+            {% if errors and errors[col] %}
+              <div class="form-error text-danger small mt-1 animate-shake">
+                <i class="fas fa-exclamation-triangle me-1"></i>
+                {{ errors[col] }}
+              </div>
             {% endif %}
           </div>
-          {% endif %}
-          
-          <form action="/predict_manual" method="POST" id="transactionForm">
-            <div class="row mt-4">
-              {% for col in expected_columns %}
-                {% if col != "PotentialFraud" %}
-                  {% set field_info = field_types.get(col, {}) %}
-                  <div class="col-md-6 mb-3">
-                    <label class="form-label">
-                      {{ field_info.get('label', col) }}
-                      {% if field_info %}
-                        <i class="fas fa-info-circle info-tooltip" 
-                           data-bs-toggle="tooltip" 
-                           title="Type: {{ field_info.type }}{% if field_info.min %} | Min: {{ field_info.min }}{% endif %}{% if field_info.max %} | Max: {{ field_info.max }}{% endif %}"></i>
-                      {% endif %}
-                    </label>
-                    
-                    {% if col == "Gender" or col == "LargePurchase" %}
-                      <select class="form-select {% if errors and col in errors %}is-invalid{% endif %}" 
-                              name="{{ col }}" required>
-                        <option value="">Sélectionnez...</option>
-                        {% if col == "Gender" %}
-                          <option value="0" {% if form_data and form_data[col] == "0" %}selected{% endif %}>Femme</option>
-                          <option value="1" {% if form_data and form_data[col] == "1" %}selected{% endif %}>Homme</option>
-                        {% else %}
-                          <option value="0" {% if form_data and form_data[col] == "0" %}selected{% endif %}>Non</option>
-                          <option value="1" {% if form_data and form_data[col] == "1" %}selected{% endif %}>Oui</option>
-                        {% endif %}
-                      </select>
-                    {% else %}
-                      <input type="text" 
-                             class="form-control {% if errors and col in errors %}is-invalid{% endif %}" 
-                             name="{{ col }}" 
-                             value="{{ form_data[col] if form_data and col in form_data else '' }}" 
-                             placeholder="Entrez {{ field_info.get('label', col) | lower }}..."
-                             required>
-                    {% endif %}
-                    
-                    {% if errors and col in errors %}
-                      <div class="invalid-feedback">
-                        <i class="fas fa-exclamation-circle me-1"></i>{{ errors[col] }}
-                      </div>
-                    {% endif %}
-                    
-                    {% if field_info and not errors or not errors[col] %}
-                      <div class="form-text">
-                        {% if field_info.type == "int" %}
-                          Entier 
-                          {% if field_info.min is defined and field_info.max is defined %}
-                            entre {{ field_info.min }} et {{ field_info.max }}
-                          {% elif field_info.min is defined %}
-                            ≥ {{ field_info.min }}
-                          {% elif field_info.max is defined %}
-                            ≤ {{ field_info.max }}
-                          {% endif %}
-                        {% elif field_info.type == "float" %}
-                          Nombre décimal 
-                          {% if field_info.min is defined and field_info.max is defined %}
-                            entre {{ field_info.min }} et {{ field_info.max }}
-                          {% endif %}
-                        {% endif %}
-                      </div>
-                    {% endif %}
-                  </div>
-                {% endif %}
-              {% endfor %}
-            </div>
-            
-            <div class="text-center mt-4">
-              <button type="submit" class="btn btn-success btn-custom me-3">
-                <i class="fas fa-rocket me-2"></i>🚀 Analyser la Transaction
-              </button>
-              <a href="/" class="btn btn-outline-primary btn-custom">
-                <i class="fas fa-arrow-left me-2"></i>⬅️ Retour à l'Accueil
-              </a>
-              <button type="button" class="btn btn-outline-secondary btn-custom ms-3" onclick="clearForm()">
-                <i class="fas fa-broom me-2"></i>Nettoyer
-              </button>
-            </div>
-          </form>
-          
-          <!-- Exemple de données -->
-          <div class="mt-5">
-            <div class="card">
-              <div class="card-header bg-light">
-                <h6 class="mb-0">
-                  <i class="fas fa-lightbulb me-2 text-warning"></i>Exemple de données valides
-                </h6>
-              </div>
-              <div class="card-body">
-                <div class="row">
-                  <div class="col-md-6">
-                    <small class="text-muted">Transaction normale typique:</small>
-                    <code class="d-block mt-1">Gender=1, Age=35, TransactionAmount=150.50, LargePurchase=0</code>
-                  </div>
-                  <div class="col-md-6">
-                    <small class="text-muted">Transaction suspecte:</small>
-                    <code class="d-block mt-1">Gender=0, Age=25, TransactionAmount=5000, LargePurchase=1</code>
+        {% endfor %}
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions mt-4 pt-3 border-top">
+        <button type="submit" class="btn btn-success btn-lg btn-animate" id="analyzeBtn">
+          <i class="fas fa-chart-line me-2"></i>
+          <span class="btn-text">Analyser la transaction</span>
+          <div class="btn-loading d-none">
+            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+            Analyse en cours...
+          </div>
+        </button>
+        
+        <button type="button" class="btn btn-outline-secondary ms-2" id="resetBtn">
+          <i class="fas fa-redo me-2"></i>
+          Réinitialiser
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Résultat de l'analyse -->
+  {% if result %}
+    <div class="result-card animate-fade-in mt-4">
+      <div class="dashboard-card result-{{ result.type }}">
+        <div class="result-header">
+          <div class="result-icon">
+            {{ result.icon | safe }}
+          </div>
+          <div class="result-content">
+            <h4 class="result-title">{{ result.text }}</h4>
+            {% if result.proba %}
+              <div class="probability-bar mt-3">
+                <div class="probability-label d-flex justify-content-between mb-2">
+                  <span>Niveau de confiance :</span>
+                  <strong>{{ result.proba }}</strong>
+                </div>
+                <div class="progress" style="height: 8px;">
+                  <div class="progress-bar {{ result.progress_class }}" 
+                       style="width: {{ result.proba_percent }}%">
                   </div>
                 </div>
               </div>
-            </div>
+            {% endif %}
           </div>
+        </div>
+        
+        <!-- Recommandations -->
+        <div class="recommendations mt-3 pt-3 border-top">
+          <h6><i class="fas fa-lightbulb me-2"></i>Recommandation :</h6>
+          <p class="mb-0 small">
+            {% if result.type == 'danger' %}
+              <i class="fas fa-shield-alt me-2 text-danger"></i>
+              Transaction suspecte détectée. Il est recommandé de bloquer cette transaction et de contacter le client.
+            {% elif result.type == 'warning' %}
+              <i class="fas fa-exclamation-triangle me-2 text-warning"></i>
+              Transaction nécessitant une vérification supplémentaire. Surveillez les activités similaires.
+            {% else %}
+              <i class="fas fa-check-circle me-2 text-success"></i>
+              Transaction normale. Aucune action requise pour le moment.
+            {% endif %}
+          </p>
         </div>
       </div>
     </div>
-  </div>
+  {% endif %}
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-  <script>
-    // Activer les tooltips
-    const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
-    const tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-      return new bootstrap.Tooltip(tooltipTriggerEl)
-    })
-    
-    // Nettoyer le formulaire
-    function clearForm() {
-      document.getElementById('transactionForm').reset();
+  <!-- Guide rapide -->
+
+</div>
+
+<style>
+.dashboard-card {
+  background: linear-gradient(135deg, #0a1f44, #163d7a);
+  color: white;
+  border-radius: 12px;
+  padding: 2rem;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+}
+
+
+/* Texte en blanc */
+.dashboard-card .card-header h4,
+.dashboard-card .upload-placeholder h5,
+.dashboard-card .upload-placeholder p,
+.dashboard-card .file-types,
+.dashboard-card .columns-list,
+.dashboard-card .file-name,
+.dashboard-card .info-box,
+.dashboard-card label {
+  color: white !important;
+}
+
+/* Info box */
+.dashboard-card .info-box {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-left: 4px solid #e6b441;
+}
+
+/* Fichier sélectionné */
+.dashboard-card .selected-file {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-left: 4px solid #28a745;
+}
+
+/* Bouton "Analyser" jaune */
+.dashboard-card .btn-primary {
+  background-color: #e6b441;
+  border-color: #e6b441;
+  color: black;
+}
+
+.dashboard-card .btn-primary:hover {
+  background-color: #f1c75e;
+  border-color: #f1c75e;
+  color: black;
+}
+
+  .manual-entry-container {
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+
+  .page-header {
+    text-align: center;
+    margin-bottom: 3rem;
+  }
+
+  .header-icon {
+    font-size: 4rem;
+    color: var(--accent-color);
+    margin-bottom: 1rem;
+    animation: bounce 2s infinite;
+  }
+
+  .page-header h2 {
+    color: var(--primary-color);
+    font-weight: 700;
+    margin-bottom: 1rem;
+  }
+
+  .page-header .lead {
+    color: #6c757d;
+    font-size: 1.1rem;
+  }
+
+  /* Champs de formulaire */
+  .form-field {
+    opacity: 0;
+    animation-fill-mode: forwards;
+  }
+
+ .form-input {
+  background-color: #0a1f44; /* fond bleu nuit */
+  color: white; /* texte blanc */
+  border: 2px solid #e6b441; /* bordure jaune */
+  border-radius: 8px;
+  padding: 12px 15px;
+  transition: all 0.3s ease;
+}
+.form-input:focus {
+  background-color: #0a1f44;
+  color: white;
+  border-color: #e6b441; /* garde la bordure jaune au focus */
+  box-shadow: 0 0 0 3px rgba(230, 180, 65, 0.2); /* reflet jaune doux */
+  transform: translateY(-2px);
+}
+
+
+  .form-input:focus {
+    border-color: var(--secondary-color);
+    box-shadow: 0 0 0 3px rgba(24, 90, 219, 0.1);
+    transform: translateY(-2px);
+  }
+
+  .form-input.valid {
+    border-color: #28a745;
+  }
+
+  .form-input.invalid {
+    border-color: #dc3545;
+  }
+
+  .form-help {
+    opacity: 0.7;
+    transition: opacity 0.3s ease;
+  }
+
+  /* Résultats */
+  .result-card .dashboard-card {
+    border-left: 4px solid;
+  }
+
+  .result-danger {
+    border-left-color: #dc3545 !important;
+    background: linear-gradient(135deg, #fff, #ffe6e6);
+  }
+
+  .result-warning {
+    border-left-color: #ffc107 !important;
+    background: linear-gradient(135deg, #fff, #fff9e6);
+  }
+
+  .result-success {
+    border-left-color: #28a745 !important;
+    background: linear-gradient(135deg, #fff, #e6ffe6);
+  }
+
+  .result-header {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+  }
+
+  .result-icon {
+    font-size: 3rem;
+  }
+
+  .result-title {
+    color: var(--primary-color);
+    margin-bottom: 0.5rem;
+  }
+
+  .probability-bar {
+    max-width: 400px;
+  }
+
+  /* Guide */
+  .guide-item {
+    text-align: center;
+    padding: 1rem;
+  }
+
+  .guide-item i {
+    font-size: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  /* Boutons */
+  .btn-animate {
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+  }
+
+  .btn-animate:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+  }
+
+  .btn-loading {
+    display: none;
+  }
+
+  /* Animations */
+  .animate-fade-in {
+    animation: fadeIn 0.8s ease-out;
+  }
+
+  .animate-slide-up {
+    animation: slideUp 0.6s ease-out;
+    animation-fill-mode: forwards;
+  }
+
+  .animate-shake {
+    animation: shake 0.5s ease-in-out;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes slideUp {
+    from {
+      opacity: 0;
+      transform: translateY(40px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes bounce {
+    0%, 20%, 50%, 80%, 100% {
+      transform: translateY(0);
+    }
+    40% {
+      transform: translateY(-10px);
+    }
+    60% {
+      transform: translateY(-5px);
+    }
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .result-header {
+      flex-direction: column;
+      text-align: center;
+      gap: 1rem;
     }
     
+    .header-icon {
+      font-size: 3rem;
+    }
+    
+    .form-actions {
+      text-align: center;
+    }
+    
+    .form-actions .btn {
+      width: 100%;
+      margin-bottom: 0.5rem;
+    }
+  }
+</style>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('manualForm');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const inputs = document.querySelectorAll('.form-input');
+
     // Validation en temps réel
-    document.querySelectorAll('input[type="text"]').forEach(input => {
-      input.addEventListener('blur', function(e) {
-        const value = e.target.value;
-        const fieldName = e.target.name;
-        const fieldInfo = {{ field_types | tojson }};
-        
-        if (value && fieldInfo[fieldName]) {
-          const info = fieldInfo[fieldName];
-          
-          try {
-            if (info.type === 'int') {
-              const intValue = parseInt(value);
-              if (isNaN(intValue)) {
-                showFieldError(e.target, 'Doit être un nombre entier');
-                return;
-              }
-              if (info.min !== undefined && intValue < info.min) {
-                showFieldError(e.target, `Minimum ${info.min}`);
-                return;
-              }
-              if (info.max !== undefined && intValue > info.max) {
-                showFieldError(e.target, `Maximum ${info.max}`);
-                return;
-              }
-            } else if (info.type === 'float') {
-              const floatValue = parseFloat(value);
-              if (isNaN(floatValue)) {
-                showFieldError(e.target, 'Doit être un nombre');
-                return;
-              }
-              if (info.min !== undefined && floatValue < info.min) {
-                showFieldError(e.target, `Minimum ${info.min}`);
-                return;
-              }
-              if (info.max !== undefined && floatValue > info.max) {
-                showFieldError(e.target, `Maximum ${info.max}`);
-                return;
-              }
-            }
-            clearFieldError(e.target);
-          } catch (error) {
-            console.error('Validation error:', error);
-          }
-        }
+    inputs.forEach(input => {
+      input.addEventListener('blur', function() {
+        validateField(this);
+      });
+      
+      input.addEventListener('input', function() {
+        // Retire les classes de validation pendant la saisie
+        this.classList.remove('valid', 'invalid');
       });
     });
-    
-    function showFieldError(field, message) {
-      field.classList.add('is-invalid');
-      let feedback = field.nextElementSibling;
-      if (!feedback || !feedback.classList.contains('invalid-feedback')) {
-        feedback = document.createElement('div');
-        feedback.className = 'invalid-feedback';
-        field.parentNode.insertBefore(feedback, field.nextSibling);
+
+    // Fonction de validation
+    function validateField(field) {
+      const value = field.value.trim();
+      const type = field.getAttribute('data-type');
+      
+      if (!value) {
+        field.classList.remove('valid', 'invalid');
+        return;
       }
-      feedback.innerHTML = `<i class="fas fa-exclamation-circle me-1"></i>${message}`;
-    }
-    
-    function clearFieldError(field) {
-      field.classList.remove('is-invalid');
-      const feedback = field.nextElementSibling;
-      if (feedback && feedback.classList.contains('invalid-feedback')) {
-        feedback.remove();
+      
+      let isValid = false;
+      
+      switch(type) {
+        case 'number':
+          isValid = !isNaN(value) && isFinite(value);
+          break;
+        case 'time':
+          isValid = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value);
+          break;
+        case 'date':
+          isValid = !isNaN(Date.parse(value)) || /^\d{2}\/\d{2}\/\d{4}$/.test(value);
+          break;
+        default:
+          isValid = value.length > 0;
       }
+      
+      field.classList.add(isValid ? 'valid' : 'invalid');
     }
-  </script>
-</body>
-</html>
+
+    // Soumission du formulaire
+    form.addEventListener('submit', function(e) {
+      let allValid = true;
+      
+      inputs.forEach(input => {
+        validateField(input);
+        if (input.classList.contains('invalid')) {
+          allValid = false;
+        }
+      });
+      
+      if (!allValid) {
+        e.preventDefault();
+        return;
+      }
+
+      // Animation de chargement
+      const btnText = analyzeBtn.querySelector('.btn-text');
+      const btnLoading = analyzeBtn.querySelector('.btn-loading');
+      
+      btnText.classList.add('d-none');
+      btnLoading.classList.remove('d-none');
+      analyzeBtn.disabled = true;
+    });
+
+    // Réinitialisation
+    resetBtn.addEventListener('click', function() {
+      form.reset();
+      inputs.forEach(input => {
+        input.classList.remove('valid', 'invalid');
+      });
+      
+      // Animation de reset
+      this.classList.add('animate__animated', 'animate__rotateIn');
+      setTimeout(() => {
+        this.classList.remove('animate__animated', 'animate__rotateIn');
+      }, 1000);
+    });
+
+    // Focus sur le premier champ vide
+    setTimeout(() => {
+      const firstEmpty = Array.from(inputs).find(input => !input.value);
+      if (firstEmpty) {
+        firstEmpty.focus();
+      }
+    }, 500);
+  });
+</script>
+{% endblock %}
